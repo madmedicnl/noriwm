@@ -3094,7 +3094,9 @@ impl<W: LayoutElement> Layout<W> {
             let Some(name) = ws.name() else { continue };
             if let Some(config) = config.workspaces.iter().find(|w| &w.name.0 == name) {
                 ws.update_layout_config(config.layout.clone().map(|x| x.0));
-                ws.update_layout_mode(config.layout_mode.unwrap_or_default());
+                if let Some(mode) = config.layout_mode {
+                    ws.set_layout_mode(mode);
+                }
             }
         }
 
@@ -3281,8 +3283,25 @@ impl<W: LayoutElement> Layout<W> {
             niri_config::WorkspaceLayoutMode::Floating => {
                 niri_config::WorkspaceLayoutMode::Scrolling
             }
-            niri_config::WorkspaceLayoutMode::Scrolling => {
+            niri_config::WorkspaceLayoutMode::Scrolling
+            | niri_config::WorkspaceLayoutMode::MasterStack => {
                 niri_config::WorkspaceLayoutMode::Floating
+            }
+        };
+        workspace.set_layout_mode(mode);
+    }
+
+    pub fn toggle_workspace_master_stack(&mut self) {
+        let Some(workspace) = self.active_workspace_mut() else {
+            return;
+        };
+        let mode = match workspace.layout_mode() {
+            niri_config::WorkspaceLayoutMode::MasterStack => {
+                niri_config::WorkspaceLayoutMode::Scrolling
+            }
+            niri_config::WorkspaceLayoutMode::Scrolling
+            | niri_config::WorkspaceLayoutMode::Floating => {
+                niri_config::WorkspaceLayoutMode::MasterStack
             }
         };
         workspace.set_layout_mode(mode);

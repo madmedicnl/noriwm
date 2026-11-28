@@ -93,6 +93,9 @@ pub struct ScrollingSpace<W: LayoutElement> {
 
     /// Configurable properties of the layout.
     options: Rc<Options>,
+
+    /// Keep the view pinned to the first column for master-stack workspaces.
+    force_view_start: bool,
 }
 
 niri_render_elements! {
@@ -337,6 +340,7 @@ impl<W: LayoutElement> ScrollingSpace<W> {
             scale,
             clock,
             options,
+            force_view_start: false,
         }
     }
 
@@ -361,7 +365,9 @@ impl<W: LayoutElement> ScrollingSpace<W> {
         self.options = options;
 
         // Apply always-center and such right away.
-        if !self.columns.is_empty() && !self.view_offset.is_gesture() {
+        if self.force_view_start {
+            self.snap_view_to_start();
+        } else if !self.columns.is_empty() && !self.view_offset.is_gesture() {
             self.animate_view_offset_to_column(None, self.active_column_idx, None);
         }
     }
@@ -2339,12 +2345,33 @@ impl<W: LayoutElement> ScrollingSpace<W> {
         self.animate_view_offset_to_column(None, self.active_column_idx, None);
     }
 
+    /// Reset the horizontal view to the start of the workspace. Master-stack
+    /// keeps both columns inside one view instead of scrolling to the active one.
+    pub fn snap_view_to_start(&mut self) {
+        self.view_offset = ViewOffset::Static(-self.column_x(self.active_column_idx));
+    }
+
     pub fn view_pos(&self) -> f64 {
-        self.column_x(self.active_column_idx) + self.view_offset.current()
+        if self.force_view_start {
+            self.column_x(0)
+        } else {
+            self.column_x(self.active_column_idx) + self.view_offset.current()
+        }
     }
 
     pub fn target_view_pos(&self) -> f64 {
-        self.column_x(self.active_column_idx) + self.view_offset.target()
+        if self.force_view_start {
+            self.column_x(0)
+        } else {
+            self.column_x(self.active_column_idx) + self.view_offset.target()
+        }
+    }
+
+    pub fn set_force_view_start(&mut self, force: bool) {
+        self.force_view_start = force;
+        if force {
+            self.snap_view_to_start();
+        }
     }
 
     // HACK: pass a self.data iterator in manually as a workaround for the lack of method partial

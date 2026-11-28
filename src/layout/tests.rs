@@ -3505,6 +3505,117 @@ fn new_windows_float_on_a_floating_named_workspace() {
 }
 
 #[test]
+fn new_windows_use_master_and_stack_columns() {
+    let ops = [
+        Op::AddOutput(1),
+        Op::AddNamedWorkspace {
+            ws_name: 1,
+            output_names: vec![],
+            layout_config: None,
+        },
+        Op::SetWorkspaceLayoutMode {
+            ws_name: 1,
+            mode: WorkspaceLayoutMode::MasterStack,
+        },
+        Op::AddWindowToNamedWorkspace {
+            params: TestWindowParams::new(1),
+            ws_name: 1,
+        },
+        Op::AddWindowToNamedWorkspace {
+            params: TestWindowParams::new(2),
+            ws_name: 1,
+        },
+        Op::AddWindowToNamedWorkspace {
+            params: TestWindowParams::new(3),
+            ws_name: 1,
+        },
+    ];
+
+    let layout = check_ops(ops);
+    let (_, _, workspace) = layout
+        .workspaces()
+        .find(|(_, _, workspace)| workspace.name() == Some(&"ws1".to_string()))
+        .unwrap();
+
+    assert_eq!(workspace.layout_mode(), WorkspaceLayoutMode::MasterStack);
+    assert_eq!(workspace.scrolling().columns().count(), 2);
+    assert_eq!(workspace.scrolling().tiles().count(), 3);
+}
+
+#[test]
+fn switching_scrolling_windows_to_master_stack_keeps_one_master() {
+    let ops = [
+        Op::AddOutput(1),
+        Op::AddNamedWorkspace {
+            ws_name: 1,
+            output_names: vec![],
+            layout_config: None,
+        },
+        Op::AddWindowToNamedWorkspace {
+            params: TestWindowParams::new(1),
+            ws_name: 1,
+        },
+        Op::AddWindowToNamedWorkspace {
+            params: TestWindowParams::new(2),
+            ws_name: 1,
+        },
+        Op::AddWindowToNamedWorkspace {
+            params: TestWindowParams::new(3),
+            ws_name: 1,
+        },
+        Op::SetWorkspaceLayoutMode {
+            ws_name: 1,
+            mode: WorkspaceLayoutMode::MasterStack,
+        },
+    ];
+
+    let layout = check_ops(ops);
+    let (_, _, workspace) = layout
+        .workspaces()
+        .find(|(_, _, workspace)| workspace.name() == Some(&"ws1".to_string()))
+        .unwrap();
+    assert_eq!(workspace.layout_mode(), WorkspaceLayoutMode::MasterStack);
+    assert_eq!(workspace.scrolling().columns().count(), 2);
+    assert_eq!(workspace.scrolling().tiles().count(), 3);
+}
+
+#[test]
+fn closing_the_master_promotes_a_stack_window() {
+    let mut layout = check_ops([
+        Op::AddOutput(1),
+        Op::AddNamedWorkspace {
+            ws_name: 1,
+            output_names: vec![],
+            layout_config: None,
+        },
+        Op::SetWorkspaceLayoutMode {
+            ws_name: 1,
+            mode: WorkspaceLayoutMode::MasterStack,
+        },
+        Op::AddWindowToNamedWorkspace {
+            params: TestWindowParams::new(1),
+            ws_name: 1,
+        },
+        Op::AddWindowToNamedWorkspace {
+            params: TestWindowParams::new(2),
+            ws_name: 1,
+        },
+        Op::AddWindowToNamedWorkspace {
+            params: TestWindowParams::new(3),
+            ws_name: 1,
+        },
+    ]);
+
+    check_ops_on_layout(&mut layout, [Op::CloseWindow(1)]);
+    let (_, _, workspace) = layout
+        .workspaces()
+        .find(|(_, _, workspace)| workspace.name() == Some(&"ws1".to_string()))
+        .unwrap();
+    assert_eq!(workspace.scrolling().columns().count(), 2);
+    assert_eq!(workspace.scrolling().tiles().count(), 2);
+}
+
+#[test]
 fn toggling_workspace_mode_moves_existing_windows_between_layers() {
     let ops = [
         Op::AddOutput(1),

@@ -119,7 +119,8 @@ workspace "float" {
 }
 ```
 
-`layout-mode` accepts `"scrolling"` (the default) or `"floating"`. In floating
+`layout-mode` accepts `"scrolling"` (the default), `"floating"`, or
+`"master-stack"`. In floating
 mode, new normal windows are added to the workspace's floating layer, while
 existing windows keep their current layout. `toggle-window-floating` still
 works for moving individual windows between the two layers.
@@ -132,6 +133,37 @@ binds {
 }
 ```
 
-This moves all existing windows on the workspace between the scrolling and
-floating layers. Changing `layout-mode` with `niri msg action load-config-file`
-only affects windows opened afterwards; it does not move existing windows.
+`toggle-workspace-master-stack` switches between the master-stack and scrolling
+layouts. Both actions move all existing windows on the workspace between the
+scrolling, floating and master-stack arrangements. Changing `layout-mode` in the config and reloading applies the new arrangement to
+existing windows. If the config has no `layout-mode`, a runtime toggle stays in
+effect.
+
+### Master-stack workspaces
+
+Set `layout-mode "master-stack"` to keep one master column on the left and a
+vertical stack of the remaining windows on the right:
+
+```kdl
+workspace "code" {
+    layout-mode "master-stack"
+}
+```
+
+New normal windows open in the stack. The master column uses 58% of the view
+and the stack uses 40%, leaving room for gaps. Closing the master promotes the
+first stack window. Only normal tiled windows participate; dialogs and windows
+that request floating stay in the floating layer.
+
+Bind `toggle-workspace-master-stack` to switch between master-stack and
+scrolling at runtime:
+
+```kdl
+binds {
+    Mod+Shift+M { toggle-workspace-master-stack; }
+}
+```
+
+The action moves existing windows into the selected arrangement. The master
+ratio is currently fixed and can still be adjusted with the normal width
+actions.

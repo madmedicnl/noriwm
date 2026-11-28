@@ -1447,7 +1447,9 @@ mod tests {
                 open-on-output "DP-1"
                 layout-mode "floating"
             }
-            workspace "workspace-2"
+            workspace "workspace-2" {
+                layout-mode "master-stack"
+            }
             workspace "workspace-3"
 
             recent-windows {
@@ -2907,7 +2909,9 @@ mod tests {
                     ),
                     open_on_output: [],
                     layout: None,
-                    layout_mode: None,
+                    layout_mode: Some(
+                        MasterStack,
+                    ),
                 },
                 Workspace {
                     name: WorkspaceName(

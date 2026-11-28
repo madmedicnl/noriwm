@@ -23,6 +23,8 @@ pub enum WorkspaceLayoutMode {
     Scrolling,
     /// Open new normal windows in the floating layer.
     Floating,
+    /// A master column on the left and a vertical stack on the right.
+    MasterStack,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

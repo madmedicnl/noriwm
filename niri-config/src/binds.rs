@@ -511,6 +511,7 @@ pub enum Action {
     MoveWorkspaceToMonitorPrevious,
     MoveWorkspaceToMonitorNext,
     ToggleWorkspaceFloating,
+    ToggleWorkspaceMasterStack,
     ToggleWindowFloating,
     #[knuffel(skip)]
     ToggleWindowFloatingById(u64),
@@ -906,6 +907,7 @@ impl From<niri_ipc::Action> for Action {
             niri_ipc::Action::DebugToggleDamage {} => Self::DebugToggleDamage,
             niri_ipc::Action::ToggleTouchpad {} => Self::ToggleTouchpad,
             niri_ipc::Action::ToggleWorkspaceFloating {} => Self::ToggleWorkspaceFloating,
+            niri_ipc::Action::ToggleWorkspaceMasterStack {} => Self::ToggleWorkspaceMasterStack,
             niri_ipc::Action::ToggleWindowFloating { id: None } => Self::ToggleWindowFloating,
             niri_ipc::Action::ToggleWindowFloating { id: Some(id) } => {
                 Self::ToggleWindowFloatingById(id)

@@ -247,13 +247,14 @@ impl<W: LayoutElement> Workspace<W> {
         let view_size = output_size(&output);
         let working_area = compute_working_area(&output);
 
-        let scrolling = ScrollingSpace::new(
+        let mut scrolling = ScrollingSpace::new(
             view_size,
             working_area,
             scale.fractional_scale(),
             clock.clone(),
             options.clone(),
         );
+        scrolling.set_force_view_start(layout_mode == WorkspaceLayoutMode::MasterStack);
 
         let floating = FloatingSpace::new(
             view_size,
@@ -314,13 +315,14 @@ impl<W: LayoutElement> Workspace<W> {
         let view_size = Size::from((1280., 720.));
         let working_area = Rectangle::from_size(Size::from((1280., 720.)));
 
-        let scrolling = ScrollingSpace::new(
+        let mut scrolling = ScrollingSpace::new(
             view_size,
             working_area,
             scale.fractional_scale(),
             clock.clone(),
             options.clone(),
         );
+        scrolling.set_force_view_start(layout_mode == WorkspaceLayoutMode::MasterStack);
 
         let floating = FloatingSpace::new(
             view_size,
@@ -660,6 +662,14 @@ impl<W: LayoutElement> Workspace<W> {
         let is_floating = is_floating || self.layout_mode == WorkspaceLayoutMode::Floating;
         tile.restore_to_floating = is_floating;
 
+        if self.layout_mode == WorkspaceLayoutMode::MasterStack
+            && !is_floating
+            && tile.window().pending_sizing_mode().is_normal()
+        {
+            self.add_tile_master_stack(tile, activate, width, is_full_width, anim);
+            return;
+        }
+
         match target {
             WorkspaceAddWindowTarget::Auto => {
                 // Don't steal focus from an active fullscreen window.
@@ -808,6 +818,9 @@ impl<W: LayoutElement> Workspace<W> {
         }
 
         self.update_focus_floating_tiling_after_removing(from_floating);
+        if !from_floating && self.layout_mode == WorkspaceLayoutMode::MasterStack {
+            self.rebalance_master_stack();
+        }
 
         removed
     }
@@ -827,6 +840,9 @@ impl<W: LayoutElement> Workspace<W> {
         }
 
         self.update_focus_floating_tiling_after_removing(from_floating);
+        if self.layout_mode == WorkspaceLayoutMode::MasterStack {
+            self.rebalance_master_stack();
+        }
 
         Some(column)
     }
@@ -2045,34 +2061,132 @@ impl<W: LayoutElement> Workspace<W> {
         self.layout_mode
     }
 
-    pub fn update_layout_mode(&mut self, layout_mode: WorkspaceLayoutMode) {
-        self.layout_mode = layout_mode;
-    }
-
-    /// Change the workspace mode and move existing windows between the two
-    /// layers. New windows are handled by `add_tile`.
+    /// Change the workspace mode and move existing windows between the
+    /// scrolling, floating and master-stack arrangements.
     pub fn set_layout_mode(&mut self, layout_mode: WorkspaceLayoutMode) {
-        if self.layout_mode == layout_mode {
+        let old_mode = self.layout_mode;
+        if old_mode == layout_mode {
             return;
         }
         self.layout_mode = layout_mode;
+        self.scrolling
+            .set_force_view_start(layout_mode == WorkspaceLayoutMode::MasterStack);
 
-        let ids = match layout_mode {
-            WorkspaceLayoutMode::Floating => self
+        let ids = match (old_mode, layout_mode) {
+            (_, WorkspaceLayoutMode::Floating) => self
                 .scrolling
                 .tiles()
                 .map(|tile| tile.window().id().clone())
                 .collect::<Vec<_>>(),
-            WorkspaceLayoutMode::Scrolling => self
+            (
+                WorkspaceLayoutMode::Floating,
+                WorkspaceLayoutMode::Scrolling | WorkspaceLayoutMode::MasterStack,
+            ) => self
                 .floating
                 .tiles()
                 .map(|tile| tile.window().id().clone())
                 .collect::<Vec<_>>(),
+            _ => Vec::new(),
         };
 
         for id in ids {
             self.toggle_window_floating(Some(&id));
         }
+
+        if layout_mode == WorkspaceLayoutMode::MasterStack {
+            self.arrange_master_stack();
+        }
+    }
+
+    fn rebalance_master_stack(&mut self) {
+        if self.layout_mode != WorkspaceLayoutMode::MasterStack {
+            return;
+        }
+
+        // If the master column disappeared, promote the first stack window so the
+        // workspace keeps a master area. One remaining window fills the workspace.
+        if self.scrolling.columns().count() == 1 && self.scrolling.tiles().count() > 1 {
+            let removed = self
+                .scrolling
+                .remove_tile_by_idx(0, 0, Transaction::new(), None);
+            self.scrolling.add_tile(
+                Some(0),
+                removed.tile,
+                false,
+                removed.width,
+                removed.is_full_width,
+                None,
+            );
+        }
+
+        self.arrange_master_stack();
+    }
+
+    fn arrange_master_stack(&mut self) {
+        if self.scrolling.columns().count() > 2 {
+            // Keep the master column and merge every remaining column into the
+            // stack column. consume_into_column() moves one tile per call.
+            self.scrolling.focus_column(2);
+            while self.scrolling.columns().count() > 2 {
+                self.scrolling.consume_into_column();
+            }
+        }
+
+        self.configure_master_stack_widths();
+    }
+
+    fn configure_master_stack_widths(&mut self) {
+        let columns = self.scrolling.columns().count();
+        if columns == 0 {
+            return;
+        }
+
+        let active = self
+            .scrolling
+            .active_window()
+            .map(|window| window.id().clone());
+
+        self.scrolling.focus_column(1);
+        self.scrolling.set_window_width(
+            None,
+            SizeChange::SetProportion(if columns == 1 { 100. } else { 58. }),
+        );
+
+        if columns > 1 {
+            self.scrolling.focus_column(2);
+            self.scrolling
+                .set_window_width(None, SizeChange::SetProportion(40.));
+        }
+
+        if let Some(active) = active {
+            self.scrolling.activate_window(&active);
+        }
+
+        self.scrolling.snap_view_to_start();
+    }
+
+    fn add_tile_master_stack(
+        &mut self,
+        tile: Tile<W>,
+        activate: ActivateWindow,
+        width: ColumnWidth,
+        is_full_width: bool,
+        anim: Option<niri_config::Animation>,
+    ) {
+        let activate = activate.map_smart(|| !self.is_active_pending_fullscreen());
+        self.rebalance_master_stack();
+
+        match self.scrolling.columns().count() {
+            0 => self
+                .scrolling
+                .add_tile(None, tile, activate, width, is_full_width, anim),
+            1 => self
+                .scrolling
+                .add_tile(Some(1), tile, activate, width, is_full_width, anim),
+            _ => self.scrolling.add_tile_to_column(1, None, tile, activate),
+        }
+
+        self.configure_master_stack_widths();
     }
 
     pub fn scrolling(&self) -> &ScrollingSpace<W> {

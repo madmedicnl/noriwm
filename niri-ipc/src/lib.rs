@@ -1059,6 +1059,8 @@ pub enum Action {
     ToggleTouchpad {},
     /// Toggle the focused workspace between the scrolling and floating layout.
     ToggleWorkspaceFloating {},
+    /// Toggle the focused workspace between the master-stack and scrolling layout.
+    ToggleWorkspaceMasterStack {},
     /// Move the focused window between the floating and the tiling layout.
     ToggleWindowFloating {
         /// Id of the window to move.

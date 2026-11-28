@@ -5,7 +5,7 @@ use niri_config::utils::Flag;
 use niri_config::workspace::WorkspaceName;
 use niri_config::{
     CenterFocusedColumn, FloatOrInt, OutputName, Struts, TabIndicatorLength, TabIndicatorPosition,
-    WorkspaceReference,
+    WorkspaceLayoutMode, WorkspaceReference,
 };
 use proptest::prelude::*;
 use proptest_derive::Arbitrary;
@@ -406,6 +406,13 @@ fn arbitrary_column_display() -> impl Strategy<Value = ColumnDisplay> {
     prop_oneof![Just(ColumnDisplay::Normal), Just(ColumnDisplay::Tabbed)]
 }
 
+fn arbitrary_workspace_layout_mode() -> impl Strategy<Value = WorkspaceLayoutMode> {
+    prop_oneof![
+        Just(WorkspaceLayoutMode::Scrolling),
+        Just(WorkspaceLayoutMode::Floating),
+    ]
+}
+
 #[derive(Debug, Clone, Arbitrary)]
 enum Op {
     AddOutput(#[proptest(strategy = "1..=5usize")] usize),
@@ -438,6 +445,12 @@ enum Op {
         output_names: Vec<usize>,
         #[proptest(strategy = "prop::option::of(arbitrary_layout_part().prop_map(Box::new))")]
         layout_config: Option<Box<niri_config::LayoutPart>>,
+    },
+    SetWorkspaceLayoutMode {
+        #[proptest(strategy = "1..=5usize")]
+        ws_name: usize,
+        #[proptest(strategy = "arbitrary_workspace_layout_mode()")]
+        mode: WorkspaceLayoutMode,
     },
     UnnameWorkspace {
         #[proptest(strategy = "1..=5usize")]
@@ -922,7 +935,17 @@ impl Op {
                         .map(|name| format!("output{name}"))
                         .collect(),
                     layout: layout_config.map(|x| niri_config::WorkspaceLayoutPart(*x)),
+                    layout_mode: None,
                 });
+            }
+            Op::SetWorkspaceLayoutMode { ws_name, mode } => {
+                let ws_name = format!("ws{ws_name}");
+                if let Some(ws) = layout
+                    .workspaces_mut()
+                    .find(|ws| ws.name() == Some(&ws_name))
+                {
+                    ws.update_layout_mode(mode);
+                }
             }
             Op::UnnameWorkspace { ws_name } => {
                 layout.unname_workspace(&format!("ws{ws_name}"));
@@ -3451,6 +3474,34 @@ fn interactive_move_toggle_floating_ends_dnd_gesture() {
     ];
 
     check_ops(ops);
+}
+
+#[test]
+fn new_windows_float_on_a_floating_named_workspace() {
+    let ops = [
+        Op::AddOutput(1),
+        Op::AddNamedWorkspace {
+            ws_name: 1,
+            output_names: vec![],
+            layout_config: None,
+        },
+        Op::SetWorkspaceLayoutMode {
+            ws_name: 1,
+            mode: WorkspaceLayoutMode::Floating,
+        },
+        Op::AddWindowToNamedWorkspace {
+            params: TestWindowParams::new(1),
+            ws_name: 1,
+        },
+    ];
+
+    let layout = check_ops(ops);
+    let (_, _, workspace) = layout
+        .workspaces()
+        .find(|(_, _, workspace)| workspace.name() == Some(&"ws1".to_string()))
+        .unwrap();
+    assert!(workspace.is_floating(&1));
+    assert!(workspace.floating_is_active());
 }
 
 #[test]

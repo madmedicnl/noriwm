@@ -62,7 +62,7 @@ use crate::utils::{expand_home_path, Flag, MergeWith as _};
 pub use crate::window_rule::{
     FloatingPosition, OnXdgActivate, PopupsRule, RelativeTo, ResolvedPopupsRules, WindowRule,
 };
-pub use crate::workspace::{Workspace, WorkspaceLayoutPart};
+pub use crate::workspace::{Workspace, WorkspaceLayoutMode, WorkspaceLayoutPart};
 
 const RECURSION_LIMIT: u8 = 10;
 
@@ -1445,6 +1445,7 @@ mod tests {
             workspace "workspace-1" {
                 open-on-output "eDP-1"
                 open-on-output "DP-1"
+                layout-mode "floating"
             }
             workspace "workspace-2"
             workspace "workspace-3"
@@ -2896,6 +2897,9 @@ mod tests {
                         "DP-1",
                     ],
                     layout: None,
+                    layout_mode: Some(
+                        Floating,
+                    ),
                 },
                 Workspace {
                     name: WorkspaceName(
@@ -2903,6 +2907,7 @@ mod tests {
                     ),
                     open_on_output: [],
                     layout: None,
+                    layout_mode: None,
                 },
                 Workspace {
                     name: WorkspaceName(
@@ -2910,6 +2915,7 @@ mod tests {
                     ),
                     open_on_output: [],
                     layout: None,
+                    layout_mode: None,
                 },
             ],
             recent_windows: RecentWindows {

@@ -10,6 +10,19 @@ pub struct Workspace {
     pub open_on_output: Vec<String>,
     #[knuffel(child)]
     pub layout: Option<WorkspaceLayoutPart>,
+    /// How new windows on this named workspace are placed. Defaults to the
+    /// normal scrolling tiling layout.
+    #[knuffel(child, unwrap(argument))]
+    pub layout_mode: Option<WorkspaceLayoutMode>,
+}
+
+#[derive(knuffel::DecodeScalar, Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub enum WorkspaceLayoutMode {
+    /// Niri's normal scrollable columns.
+    #[default]
+    Scrolling,
+    /// Open new normal windows in the floating layer.
+    Floating,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

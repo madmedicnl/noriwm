@@ -108,3 +108,21 @@ workspace "uncentered" {
     }
 }
 ```
+
+### Floating workspaces
+
+A named workspace can open new normal windows in the floating layout:
+
+```kdl
+workspace "float" {
+    layout-mode "floating"
+}
+```
+
+`layout-mode` accepts `"scrolling"` (the default) or `"floating"`. In floating
+mode, new normal windows are added to the workspace's floating layer, while
+existing windows keep their current layout. `toggle-window-floating` still
+works for moving individual windows between the two layers.
+
+Changing `layout-mode` at runtime with `niri msg action load-config-file`
+affects windows opened afterwards; it does not move existing windows.

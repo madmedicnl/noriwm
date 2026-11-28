@@ -5,6 +5,7 @@ use std::time::Duration;
 use niri_config::utils::MergeWith as _;
 use niri_config::{
     CenterFocusedColumn, CornerRadius, OutputName, PresetSize, Workspace as WorkspaceConfig,
+    WorkspaceLayoutMode,
 };
 use niri_ipc::{ColumnDisplay, PositionChange, SizeChange, WindowLayout};
 use smithay::backend::renderer::element::Kind;
@@ -109,6 +110,9 @@ pub struct Workspace<W: LayoutElement> {
 
     /// Layout config overrides for this workspace.
     layout_config: Option<niri_config::LayoutPart>,
+
+    /// How new windows are placed on this workspace.
+    layout_mode: WorkspaceLayoutMode,
 
     /// Unique ID of this workspace.
     id: WorkspaceId,
@@ -228,6 +232,10 @@ impl<W: LayoutElement> Workspace<W> {
         }
 
         let layout_config = config.as_mut().and_then(|c| c.layout.take().map(|x| x.0));
+        let layout_mode = config
+            .as_ref()
+            .and_then(|c| c.layout_mode)
+            .unwrap_or_default();
 
         let scale = output.current_scale();
         let options = Rc::new(
@@ -275,6 +283,7 @@ impl<W: LayoutElement> Workspace<W> {
             options,
             name: config.map(|c| c.name.0),
             layout_config,
+            layout_mode,
             id: WorkspaceId::next(),
         }
     }
@@ -290,6 +299,10 @@ impl<W: LayoutElement> Workspace<W> {
             .unwrap_or_default();
 
         let layout_config = config.as_mut().and_then(|c| c.layout.take().map(|x| x.0));
+        let layout_mode = config
+            .as_ref()
+            .and_then(|c| c.layout_mode)
+            .unwrap_or_default();
 
         let scale = smithay::output::Scale::Integer(1);
         let options = Rc::new(
@@ -337,6 +350,7 @@ impl<W: LayoutElement> Workspace<W> {
             options,
             name: config.map(|c| c.name.0),
             layout_config,
+            layout_mode,
             id: WorkspaceId::next(),
         }
     }
@@ -643,6 +657,7 @@ impl<W: LayoutElement> Workspace<W> {
         anim: Option<niri_config::Animation>,
     ) {
         self.enter_output_for_window(tile.window());
+        let is_floating = is_floating || self.layout_mode == WorkspaceLayoutMode::Floating;
         tile.restore_to_floating = is_floating;
 
         match target {
@@ -2024,6 +2039,14 @@ impl<W: LayoutElement> Workspace<W> {
 
     pub fn layout_config(&self) -> Option<&niri_config::LayoutPart> {
         self.layout_config.as_ref()
+    }
+
+    pub fn layout_mode(&self) -> WorkspaceLayoutMode {
+        self.layout_mode
+    }
+
+    pub fn update_layout_mode(&mut self, layout_mode: WorkspaceLayoutMode) {
+        self.layout_mode = layout_mode;
     }
 
     pub fn scrolling(&self) -> &ScrollingSpace<W> {

@@ -1057,6 +1057,8 @@ pub enum Action {
     DebugToggleDamage {},
     /// Toggle the touchpad on/off at runtime.
     ToggleTouchpad {},
+    /// Toggle the focused workspace between the scrolling and floating layout.
+    ToggleWorkspaceFloating {},
     /// Move the focused window between the floating and the tiling layout.
     ToggleWindowFloating {
         /// Id of the window to move.

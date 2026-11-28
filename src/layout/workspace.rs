@@ -2049,6 +2049,32 @@ impl<W: LayoutElement> Workspace<W> {
         self.layout_mode = layout_mode;
     }
 
+    /// Change the workspace mode and move existing windows between the two
+    /// layers. New windows are handled by `add_tile`.
+    pub fn set_layout_mode(&mut self, layout_mode: WorkspaceLayoutMode) {
+        if self.layout_mode == layout_mode {
+            return;
+        }
+        self.layout_mode = layout_mode;
+
+        let ids = match layout_mode {
+            WorkspaceLayoutMode::Floating => self
+                .scrolling
+                .tiles()
+                .map(|tile| tile.window().id().clone())
+                .collect::<Vec<_>>(),
+            WorkspaceLayoutMode::Scrolling => self
+                .floating
+                .tiles()
+                .map(|tile| tile.window().id().clone())
+                .collect::<Vec<_>>(),
+        };
+
+        for id in ids {
+            self.toggle_window_floating(Some(&id));
+        }
+    }
+
     pub fn scrolling(&self) -> &ScrollingSpace<W> {
         &self.scrolling
     }

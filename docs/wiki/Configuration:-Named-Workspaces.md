@@ -124,5 +124,14 @@ mode, new normal windows are added to the workspace's floating layer, while
 existing windows keep their current layout. `toggle-window-floating` still
 works for moving individual windows between the two layers.
 
-Changing `layout-mode` at runtime with `niri msg action load-config-file`
-affects windows opened afterwards; it does not move existing windows.
+Bind `toggle-workspace-floating` to switch the focused workspace at runtime:
+
+```kdl
+binds {
+    Mod+Shift+F { toggle-workspace-floating; }
+}
+```
+
+This moves all existing windows on the workspace between the scrolling and
+floating layers. Changing `layout-mode` with `niri msg action load-config-file`
+only affects windows opened afterwards; it does not move existing windows.

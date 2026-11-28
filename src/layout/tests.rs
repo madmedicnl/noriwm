@@ -944,7 +944,7 @@ impl Op {
                     .workspaces_mut()
                     .find(|ws| ws.name() == Some(&ws_name))
                 {
-                    ws.update_layout_mode(mode);
+                    ws.set_layout_mode(mode);
                 }
             }
             Op::UnnameWorkspace { ws_name } => {
@@ -3502,6 +3502,52 @@ fn new_windows_float_on_a_floating_named_workspace() {
         .unwrap();
     assert!(workspace.is_floating(&1));
     assert!(workspace.floating_is_active());
+}
+
+#[test]
+fn toggling_workspace_mode_moves_existing_windows_between_layers() {
+    let ops = [
+        Op::AddOutput(1),
+        Op::AddNamedWorkspace {
+            ws_name: 1,
+            output_names: vec![],
+            layout_config: None,
+        },
+        Op::AddWindowToNamedWorkspace {
+            params: TestWindowParams::new(1),
+            ws_name: 1,
+        },
+        Op::AddWindowToNamedWorkspace {
+            params: TestWindowParams::new(2),
+            ws_name: 1,
+        },
+        Op::SetWorkspaceLayoutMode {
+            ws_name: 1,
+            mode: WorkspaceLayoutMode::Floating,
+        },
+    ];
+
+    let mut layout = check_ops(ops);
+    let (_, _, workspace) = layout
+        .workspaces()
+        .find(|(_, _, workspace)| workspace.name() == Some(&"ws1".to_string()))
+        .unwrap();
+    assert!(workspace.is_floating(&1));
+    assert!(workspace.is_floating(&2));
+
+    check_ops_on_layout(
+        &mut layout,
+        [Op::SetWorkspaceLayoutMode {
+            ws_name: 1,
+            mode: WorkspaceLayoutMode::Scrolling,
+        }],
+    );
+    let (_, _, workspace) = layout
+        .workspaces()
+        .find(|(_, _, workspace)| workspace.name() == Some(&"ws1".to_string()))
+        .unwrap();
+    assert!(!workspace.is_floating(&1));
+    assert!(!workspace.is_floating(&2));
 }
 
 #[test]

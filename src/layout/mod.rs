@@ -3273,6 +3273,21 @@ impl<W: LayoutElement> Layout<W> {
         workspace.expand_column_to_available_width();
     }
 
+    pub fn toggle_workspace_floating(&mut self) {
+        let Some(workspace) = self.active_workspace_mut() else {
+            return;
+        };
+        let mode = match workspace.layout_mode() {
+            niri_config::WorkspaceLayoutMode::Floating => {
+                niri_config::WorkspaceLayoutMode::Scrolling
+            }
+            niri_config::WorkspaceLayoutMode::Scrolling => {
+                niri_config::WorkspaceLayoutMode::Floating
+            }
+        };
+        workspace.set_layout_mode(mode);
+    }
+
     pub fn toggle_window_floating(&mut self, window: Option<&W::Id>) {
         if let Some(InteractiveMoveState::Moving(move_)) = &mut self.interactive_move {
             if window.is_none() || window == Some(move_.tile.window().id()) {

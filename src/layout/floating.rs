@@ -429,6 +429,7 @@ impl<W: LayoutElement> FloatingSpace<W> {
         // Restore the previous floating window size, and in case the tile is fullscreen,
         // unfullscreen it.
         let floating_size = tile.floating_window_size;
+        let titlebar = tile.titlebar_frame_height().round() as i32;
         let win = tile.window_mut();
         let mut size = if !win.pending_sizing_mode().is_normal() {
             // If the window was fullscreen or maximized without a floating size, ask for (0, 0).
@@ -442,6 +443,11 @@ impl<W: LayoutElement> FloatingSpace<W> {
 
         // Apply min/max size window rules. If requesting a concrete size, apply completely; if
         // requesting (0, 0), apply only when min/max results in a fixed size.
+        // Reserve room above the client for the floating titlebar.
+        if titlebar > 0 {
+            size.h = (size.h - titlebar).max(1);
+        }
+
         let min_size = win.min_size();
         let max_size = win.max_size();
         size.w = ensure_min_max_size_maybe_zero(size.w, min_size.w, max_size.w);
@@ -1237,6 +1243,11 @@ impl<W: LayoutElement> FloatingSpace<W> {
 
     pub fn scale_by_working_area(&self, pos: Point<f64, SizeFrac>) -> Point<f64, Logical> {
         Data::scale_by_working_area(self.working_area, pos)
+    }
+
+    pub fn tile_pos_frac(&self, id: &W::Id) -> Option<Point<f64, SizeFrac>> {
+        let idx = self.idx_of(id)?;
+        Some(self.logical_to_size_frac(self.data[idx].logical_pos))
     }
 
     pub fn logical_to_size_frac(&self, logical_pos: Point<f64, Logical>) -> Point<f64, SizeFrac> {

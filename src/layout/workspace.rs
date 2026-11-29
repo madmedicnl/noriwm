@@ -23,7 +23,7 @@ use super::scrolling::{
     Column, ColumnWidth, ScrollDirection, ScrollingSpace, ScrollingSpaceRenderElement,
 };
 use super::shadow::Shadow;
-use super::tile::{Tile, TileRenderSnapshot};
+use super::tile::{Tile, TileRenderSnapshot, TITLEBAR_GAP, TITLEBAR_PADDING};
 use super::{
     ActivateWindow, HitType, InsertPosition, InteractiveResizeData, LayoutElement, Options,
     RemovedTile, SizeFrac,
@@ -2072,22 +2072,21 @@ impl<W: LayoutElement> Workspace<W> {
             if !(is_active || tile.titlebar_hovered()) {
                 continue;
             }
-            let bar_pos = tile_pos + tile.window_loc();
+            let bar_pos = tile_pos + tile.titlebar_loc();
             let theme = &tile.options().layout.titlebar;
             let size = tile.window_size();
-            let button_size = theme.height;
-            let gap = 4.;
-            let close_x = bar_pos.x + size.w - button_size;
-            let max_x = close_x - button_size - gap;
-            let min_x = max_x - button_size - gap;
+            let button_size = (theme.height - TITLEBAR_PADDING * 2.).max(1.);
+            let close_x = bar_pos.x + size.w - button_size - TITLEBAR_PADDING;
+            let max_x = close_x - button_size - TITLEBAR_GAP;
+            let min_x = max_x - button_size - TITLEBAR_GAP;
             if point.y < bar_pos.y || point.y > bar_pos.y + theme.height {
                 continue;
             }
-            let button = if point.x >= close_x {
+            let button = if point.x >= close_x && point.x <= close_x + button_size {
                 Some(super::tile::TitlebarButton::Close)
-            } else if point.x >= max_x {
+            } else if point.x >= max_x && point.x <= max_x + button_size {
                 Some(super::tile::TitlebarButton::Maximize)
-            } else if point.x >= min_x {
+            } else if point.x >= min_x && point.x <= min_x + button_size {
                 Some(super::tile::TitlebarButton::Minimize)
             } else {
                 None
@@ -2106,7 +2105,7 @@ impl<W: LayoutElement> Workspace<W> {
             if !(is_active || tile.titlebar_hovered()) {
                 continue;
             }
-            let bar_pos = tile_pos + tile.window_loc();
+            let bar_pos = tile_pos + tile.titlebar_loc();
             let theme = &tile.options().layout.titlebar;
             let size = tile.window_size();
             if point.x >= bar_pos.x
@@ -2123,17 +2122,17 @@ impl<W: LayoutElement> Workspace<W> {
     pub fn titlebar_close_at(&self, point: Point<f64, Logical>) -> Option<W::Id> {
         let active = self.active_window().map(|window| window.id().clone());
         for (tile, tile_pos) in self.floating.tiles_with_render_positions() {
-            let bar_pos = tile_pos + tile.window_loc();
+            let bar_pos = tile_pos + tile.titlebar_loc();
             let theme = &tile.options().layout.titlebar;
             let size = tile.window_size();
             let is_active = active.as_ref() == Some(tile.window().id());
             if !(is_active || tile.titlebar_hovered()) {
                 continue;
             }
-            let close_size = theme.height;
-            let close_x = bar_pos.x + size.w - close_size;
+            let button_size = (theme.height - TITLEBAR_PADDING * 2.).max(1.);
+            let close_x = bar_pos.x + size.w - button_size - TITLEBAR_PADDING;
             if point.x >= close_x
-                && point.x <= bar_pos.x + size.w
+                && point.x <= close_x + button_size
                 && point.y >= bar_pos.y
                 && point.y <= bar_pos.y + theme.height
             {
@@ -2147,9 +2146,8 @@ impl<W: LayoutElement> Workspace<W> {
         let mut changed = false;
         for (tile, tile_pos) in self.floating.tiles_with_render_positions_mut(true) {
             let theme = &tile.options().layout.titlebar;
-            let window_loc = tile.window_loc();
             let window_size = tile.window_size();
-            let bar_pos = tile_pos + window_loc;
+            let bar_pos = tile_pos + tile.titlebar_loc();
             let threshold = theme.height.max(theme.peek_height).max(8.);
             let hovered = point.x >= bar_pos.x
                 && point.x <= bar_pos.x + window_size.w
@@ -2158,6 +2156,65 @@ impl<W: LayoutElement> Workspace<W> {
             changed |= tile.set_titlebar_hovered(hovered);
         }
         changed
+    }
+
+    pub fn toggle_floating_maximized(&mut self, id: &W::Id) -> bool {
+        let Some(pos) = self.floating.tile_pos_frac(id) else {
+            return false;
+        };
+
+        let Some(tile) = self
+            .floating
+            .tiles_mut()
+            .find(|tile| tile.window().id() == id)
+        else {
+            return false;
+        };
+
+        if tile.floating_maximized {
+            let restore = tile.floating_maximize_restore.take();
+            tile.floating_maximized = false;
+            if let Some((size, pos)) = restore {
+                self.floating
+                    .set_window_width(Some(id), SizeChange::SetFixed(size.w), true);
+                self.floating
+                    .set_window_height(Some(id), SizeChange::SetFixed(size.h), true);
+                self.floating.move_window(
+                    Some(id),
+                    PositionChange::SetProportion(pos.x * 100.),
+                    PositionChange::SetProportion(pos.y * 100.),
+                    true,
+                );
+            }
+            return true;
+        }
+
+        let size = tile
+            .window()
+            .expected_size()
+            .unwrap_or_else(|| tile.window().size());
+        let border = tile.effective_border_width().unwrap_or(0.);
+        let frame = tile.titlebar_frame_height();
+        tile.floating_maximize_restore = Some((size, pos));
+        tile.floating_maximized = true;
+        tile.set_rolled_up(false);
+
+        let width = (self.working_area.size.w - border * 2.).round().max(1.) as i32;
+        let height = (self.working_area.size.h - border * 2. - frame)
+            .round()
+            .max(1.) as i32;
+
+        self.floating
+            .set_window_width(Some(id), SizeChange::SetFixed(width), true);
+        self.floating
+            .set_window_height(Some(id), SizeChange::SetFixed(height), true);
+        self.floating.move_window(
+            Some(id),
+            PositionChange::SetProportion(0.),
+            PositionChange::SetProportion(0.),
+            true,
+        );
+        true
     }
 
     pub fn toggle_rollup_window(&mut self, id: &W::Id) -> bool {

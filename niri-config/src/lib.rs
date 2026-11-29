@@ -2002,7 +2002,7 @@ mod tests {
                     a: 1.0,
                 },
                 titlebar: Titlebar {
-                    height: 22.0,
+                    height: 0.0,
                     peek_height: 2.0,
                     background_color: Color {
                         r: 0.1882353,

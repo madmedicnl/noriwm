@@ -42,6 +42,9 @@ use crate::utils::{
     to_physical_precise_round,
 };
 
+pub const TITLEBAR_PADDING: f64 = 6.;
+pub const TITLEBAR_GAP: f64 = 4.;
+
 /// Toplevel window with decorations.
 #[derive(Debug)]
 pub struct Tile<W: LayoutElement> {
@@ -53,6 +56,9 @@ pub struct Tile<W: LayoutElement> {
     titlebar_hovered: bool,
 
     rolled_up: bool,
+
+    pub(super) floating_maximized: bool,
+    pub(super) floating_maximize_restore: Option<(Size<i32, Logical>, Point<f64, SizeFrac>)>,
 
     titlebar_anim: RefCell<Option<TitlebarAnimation>>,
 
@@ -245,6 +251,8 @@ impl<W: LayoutElement> Tile<W> {
             floating: false,
             titlebar_hovered: false,
             rolled_up: false,
+            floating_maximized: false,
+            floating_maximize_restore: None,
             titlebar_anim: RefCell::new(None),
             titlebar_texture: RefCell::new(None),
             border: FocusRing::new(border_config.into()),
@@ -619,6 +627,8 @@ impl<W: LayoutElement> Tile<W> {
         self.floating = floating;
         if !floating {
             self.rolled_up = false;
+            self.floating_maximized = false;
+            self.floating_maximize_restore = None;
         }
     }
 
@@ -630,6 +640,21 @@ impl<W: LayoutElement> Tile<W> {
         let changed = self.rolled_up != rolled_up;
         self.rolled_up = rolled_up;
         changed
+    }
+
+    /// Height reserved above a floating client for its titlebar.
+    pub fn titlebar_frame_height(&self) -> f64 {
+        if self.floating && self.sizing_mode.is_normal() {
+            self.options.layout.titlebar.height
+        } else {
+            0.
+        }
+    }
+
+    /// Top-left corner of the titlebar inside this tile.
+    pub fn titlebar_loc(&self) -> Point<f64, Logical> {
+        let border = self.effective_border_width().unwrap_or(0.);
+        Point::from((border, border))
     }
 
     pub fn titlebar_hovered(&self) -> bool {
@@ -865,6 +890,14 @@ impl<W: LayoutElement> Tile<W> {
 
     /// Returns the location of the window's visual geometry within this Tile.
     pub fn window_loc(&self) -> Point<f64, Logical> {
+        let border = self.effective_border_width().unwrap_or(0.);
+        let frame = self.titlebar_frame_height();
+        if frame > 0. {
+            return Point::from((border, border + frame))
+                .to_physical_precise_round(self.scale)
+                .to_logical(self.scale);
+        }
+
         let mut loc = Point::from((0., 0.));
 
         let window_size = self.animated_window_size();
@@ -904,6 +937,7 @@ impl<W: LayoutElement> Tile<W> {
             size.w += width * 2.;
             size.h += width * 2.;
         }
+        size.h += self.titlebar_frame_height();
 
         size
     }
@@ -923,6 +957,7 @@ impl<W: LayoutElement> Tile<W> {
             size.w += width * 2.;
             size.h += width * 2.;
         }
+        size.h += self.titlebar_frame_height();
 
         size
     }
@@ -1198,9 +1233,12 @@ impl<W: LayoutElement> Tile<W> {
         xray_pos = xray_pos.offset(window_loc);
 
         if self.rolled_up && self.sizing_mode.is_normal() {
-            self.render_titlebar(ctx.as_gles(), window_render_loc, focus_ring, &mut |elem| {
-                push(elem.into());
-            });
+            self.render_titlebar(
+                ctx.as_gles(),
+                location + self.titlebar_loc(),
+                focus_ring,
+                &mut |elem| push(elem.into()),
+            );
             return;
         }
 
@@ -1225,9 +1263,12 @@ impl<W: LayoutElement> Tile<W> {
         );
 
         // Pushed before the client surface so it draws above it.
-        self.render_titlebar(ctx.as_gles(), window_render_loc, focus_ring, &mut |elem| {
-            push(elem.into());
-        });
+        self.render_titlebar(
+            ctx.as_gles(),
+            location + self.titlebar_loc(),
+            focus_ring,
+            &mut |elem| push(elem.into()),
+        );
 
         // If we're resizing, try to render a shader, or a fallback.
         let mut pushed_resize = false;

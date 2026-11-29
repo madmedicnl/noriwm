@@ -3474,7 +3474,7 @@ impl State {
                                 self.niri.queue_redraw_all();
                             }
                             crate::layout::tile::TitlebarButton::Maximize => {
-                                self.niri.layout.toggle_maximized(&id);
+                                self.niri.layout.toggle_floating_maximized(&id);
                                 self.niri.queue_redraw_all();
                             }
                         }
@@ -3483,6 +3483,21 @@ impl State {
                     }
 
                     if let Some(id) = self.niri.layout.titlebar_at(&output, pos_within_output) {
+                        let now = get_monotonic_time();
+                        let double_click = self.niri.last_titlebar_click.as_ref().is_some_and(
+                            |(last_id, last_time)| {
+                                last_id == &id
+                                    && now.saturating_sub(*last_time) <= DOUBLE_CLICK_TIME
+                            },
+                        );
+                        self.niri.last_titlebar_click = Some((id.clone(), now));
+                        if double_click {
+                            self.niri.layout.toggle_rollup_window(&id);
+                            self.niri.queue_redraw_all();
+                            self.niri.suppressed_buttons.insert(button_code);
+                            return;
+                        }
+
                         let window = self
                             .niri
                             .layout

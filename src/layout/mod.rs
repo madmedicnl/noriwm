@@ -3844,6 +3844,18 @@ impl<W: LayoutElement> Layout<W> {
         }
     }
 
+    pub fn toggle_floating_maximized(&mut self, id: &W::Id) -> bool {
+        for ws in self.workspaces_mut() {
+            if ws.has_window(id) {
+                if ws.is_floating(id) {
+                    return ws.toggle_floating_maximized(id);
+                }
+                return false;
+            }
+        }
+        false
+    }
+
     pub fn workspace_switch_gesture_begin(&mut self, output: &Output, is_touchpad: bool) {
         let monitors = match &mut self.monitor_set {
             MonitorSet::Normal { monitors, .. } => monitors,

@@ -243,6 +243,9 @@ pub struct Niri {
 
     pub start_time: Instant,
 
+    /// Last titlebar click, used to recognize a double-click roll-up toggle.
+    pub last_titlebar_click: Option<(Window, Duration)>,
+
     /// Whether the at-startup=true window rules are active.
     pub is_at_startup: bool,
 
@@ -2913,6 +2916,7 @@ impl Niri {
             display_handle,
             is_session_instance,
             start_time: Instant::now(),
+            last_titlebar_click: None,
             is_at_startup: true,
             clock: animation_clock,
 

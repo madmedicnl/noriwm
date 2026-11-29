@@ -3544,25 +3544,38 @@ fn new_windows_use_master_and_stack_columns() {
 
 #[test]
 fn floating_titlebar_hover_and_close_geometry() {
-    let mut layout = check_ops([
-        Op::AddOutput(1),
-        Op::AddNamedWorkspace {
-            ws_name: 1,
-            output_names: vec![],
-            layout_config: None,
-        },
-        Op::SetWorkspaceLayoutMode {
-            ws_name: 1,
-            mode: WorkspaceLayoutMode::Floating,
-        },
-        Op::AddWindowToNamedWorkspace {
-            params: TestWindowParams {
-                is_floating: true,
-                ..TestWindowParams::new(1)
+    let options = Options {
+        layout: niri_config::Layout {
+            titlebar: niri_config::Titlebar {
+                height: 22.,
+                ..Default::default()
             },
-            ws_name: 1,
+            ..Default::default()
         },
-    ]);
+        ..Default::default()
+    };
+    let mut layout = check_ops_with_options(
+        options,
+        [
+            Op::AddOutput(1),
+            Op::AddNamedWorkspace {
+                ws_name: 1,
+                output_names: vec![],
+                layout_config: None,
+            },
+            Op::SetWorkspaceLayoutMode {
+                ws_name: 1,
+                mode: WorkspaceLayoutMode::Floating,
+            },
+            Op::AddWindowToNamedWorkspace {
+                params: TestWindowParams {
+                    is_floating: true,
+                    ..TestWindowParams::new(1)
+                },
+                ws_name: 1,
+            },
+        ],
+    );
 
     let workspace = layout
         .workspaces_mut()
@@ -3573,7 +3586,7 @@ fn floating_titlebar_hover_and_close_geometry() {
         .tiles_with_render_positions()
         .next()
         .unwrap();
-    let bar_pos = tile_pos + tile.window_loc();
+    let bar_pos = tile_pos + tile.titlebar_loc();
     let window_width = tile.window_size().w;
     let id = tile.window().id().clone();
 
@@ -3590,7 +3603,34 @@ fn floating_titlebar_hover_and_close_geometry() {
         Some(id.clone())
     );
 
-    let close = Point::from((bar_pos.x + window_width - 2., bar_pos.y + 2.));
+    let theme = workspace
+        .floating()
+        .tiles()
+        .next()
+        .unwrap()
+        .options()
+        .layout
+        .titlebar
+        .clone();
+    let button_size = (theme.height - 12.).max(1.);
+    let close_x = bar_pos.x + window_width - button_size - 6.;
+    let max_x = close_x - button_size - 4.;
+    let min_x = max_x - button_size - 4.;
+    let button_point = |x: f64| Point::from((x + button_size / 2., bar_pos.y + 11.));
+    assert_eq!(
+        workspace.titlebar_button_at(button_point(min_x)),
+        Some((id.clone(), crate::layout::tile::TitlebarButton::Minimize))
+    );
+    assert_eq!(
+        workspace.titlebar_button_at(button_point(max_x)),
+        Some((id.clone(), crate::layout::tile::TitlebarButton::Maximize))
+    );
+    assert_eq!(
+        workspace.titlebar_button_at(button_point(close_x)),
+        Some((id.clone(), crate::layout::tile::TitlebarButton::Close))
+    );
+
+    let close = button_point(close_x);
     assert_eq!(workspace.titlebar_close_at(close), Some(id.clone()));
 
     assert!(workspace.toggle_rollup_window(&id));

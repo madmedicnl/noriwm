@@ -171,7 +171,7 @@ pub struct TitlebarPart {
 impl Default for Titlebar {
     fn default() -> Self {
         Self {
-            height: 22.,
+            height: 0.,
             peek_height: 2.,
             background_color: Color::from_rgba8_unpremul(0x30, 0x3d, 0x3a, 0xdd),
             text_color: Color::from_rgba8_unpremul(0xff, 0xff, 0xf0, 0xff),

@@ -2498,6 +2498,26 @@ impl State {
                 // FIXME: granular
                 self.niri.queue_redraw_all();
             }
+            Action::RestoreMinimized => {
+                if self.niri.layout.unroll_minimized_windows() {
+                    // FIXME: granular
+                    self.niri.queue_redraw_all();
+                }
+            }
+            Action::MinimizeWindow => {
+                if let Some(mapped) = self.niri.layout.focus() {
+                    let window = mapped.window.clone();
+                    self.niri.layout.toggle_rollup_window(&window);
+                    self.niri.queue_redraw_all();
+                }
+            }
+            Action::MinimizeWindowById(id) => {
+                let id = MappedId::specific(id);
+                if let Some(window) = self.niri.find_window_by_id(id) {
+                    self.niri.layout.toggle_rollup_window(&window);
+                    self.niri.queue_redraw_all();
+                }
+            }
             Action::ToggleWindowFloating => {
                 self.niri.layout.toggle_window_floating(None);
                 // FIXME: granular
@@ -3433,18 +3453,30 @@ impl State {
             if button == Some(MouseButton::Left) {
                 let location = pointer.current_location();
                 if let Some((output, pos_within_output)) = self.niri.output_under(location) {
-                    if let Some(id) = self
+                    if let Some((id, action)) = self
                         .niri
                         .layout
-                        .titlebar_close_at(&output, pos_within_output)
+                        .titlebar_button_at(&output, pos_within_output)
                     {
-                        if let Some((_, mapped)) = self
-                            .niri
-                            .layout
-                            .windows()
-                            .find(|(_, mapped)| mapped.window == id)
-                        {
-                            mapped.toplevel().send_close();
+                        match action {
+                            crate::layout::tile::TitlebarButton::Close => {
+                                if let Some((_, mapped)) = self
+                                    .niri
+                                    .layout
+                                    .windows()
+                                    .find(|(_, mapped)| mapped.window == id)
+                                {
+                                    mapped.toplevel().send_close();
+                                }
+                            }
+                            crate::layout::tile::TitlebarButton::Minimize => {
+                                self.niri.layout.toggle_rollup_window(&id);
+                                self.niri.queue_redraw_all();
+                            }
+                            crate::layout::tile::TitlebarButton::Maximize => {
+                                self.niri.layout.toggle_maximized(&id);
+                                self.niri.queue_redraw_all();
+                            }
                         }
                         self.niri.suppressed_buttons.insert(button_code);
                         return;

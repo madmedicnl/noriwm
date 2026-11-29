@@ -512,6 +512,10 @@ pub enum Action {
     MoveWorkspaceToMonitorNext,
     ToggleWorkspaceFloating,
     ToggleWorkspaceMasterStack,
+    RestoreMinimized,
+    MinimizeWindow,
+    #[knuffel(skip)]
+    MinimizeWindowById(u64),
     ToggleWindowFloating,
     #[knuffel(skip)]
     ToggleWindowFloatingById(u64),
@@ -908,6 +912,9 @@ impl From<niri_ipc::Action> for Action {
             niri_ipc::Action::ToggleTouchpad {} => Self::ToggleTouchpad,
             niri_ipc::Action::ToggleWorkspaceFloating {} => Self::ToggleWorkspaceFloating,
             niri_ipc::Action::ToggleWorkspaceMasterStack {} => Self::ToggleWorkspaceMasterStack,
+            niri_ipc::Action::RestoreMinimized {} => Self::RestoreMinimized,
+            niri_ipc::Action::MinimizeWindow { id: None } => Self::MinimizeWindow,
+            niri_ipc::Action::MinimizeWindow { id: Some(id) } => Self::MinimizeWindowById(id),
             niri_ipc::Action::ToggleWindowFloating { id: None } => Self::ToggleWindowFloating,
             niri_ipc::Action::ToggleWindowFloating { id: Some(id) } => {
                 Self::ToggleWindowFloatingById(id)

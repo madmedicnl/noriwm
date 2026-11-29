@@ -289,6 +289,8 @@ fn collect_actions(config: &Config) -> Vec<&Action> {
         &Action::ConsumeOrExpelWindowRight,
         &Action::ToggleWorkspaceFloating,
         &Action::ToggleWorkspaceMasterStack,
+        &Action::RestoreMinimized,
+        &Action::MinimizeWindow,
         &Action::ToggleWindowFloating,
         &Action::SwitchFocusBetweenFloatingAndTiling,
         &Action::ToggleOverview,
@@ -520,6 +522,8 @@ fn action_name(action: &Action) -> String {
         Action::ToggleWorkspaceMasterStack => {
             String::from("Toggle Workspace Master-Stack / Scrolling")
         }
+        Action::RestoreMinimized => String::from("Unroll Floating Windows"),
+        Action::MinimizeWindow => String::from("Roll Up Floating Window"),
         Action::ToggleWindowFloating => String::from("Move Window Between Floating and Tiling"),
         Action::SwitchFocusBetweenFloatingAndTiling => {
             String::from("Switch Focus Between Floating and Tiling")

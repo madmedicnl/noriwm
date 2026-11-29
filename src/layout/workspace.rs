@@ -1640,6 +1640,10 @@ impl<W: LayoutElement> Workspace<W> {
         self.windows().next().is_some()
     }
 
+    pub fn has_rolled_up_window(&self) -> bool {
+        self.floating.tiles().any(Tile::is_rolled_up)
+    }
+
     pub fn has_window(&self, window: &W::Id) -> bool {
         self.windows().any(|win| win.id() == window)
     }
@@ -2058,6 +2062,43 @@ impl<W: LayoutElement> Workspace<W> {
     }
 
     /// Update the floating titlebar hover state for a point in workspace-view coordinates.
+    pub fn titlebar_button_at(
+        &self,
+        point: Point<f64, Logical>,
+    ) -> Option<(W::Id, super::tile::TitlebarButton)> {
+        let active = self.active_window().map(|window| window.id().clone());
+        for (tile, tile_pos) in self.floating.tiles_with_render_positions() {
+            let is_active = active.as_ref() == Some(tile.window().id());
+            if !(is_active || tile.titlebar_hovered()) {
+                continue;
+            }
+            let bar_pos = tile_pos + tile.window_loc();
+            let theme = &tile.options().layout.titlebar;
+            let size = tile.window_size();
+            let button_size = theme.height;
+            let gap = 4.;
+            let close_x = bar_pos.x + size.w - button_size;
+            let max_x = close_x - button_size - gap;
+            let min_x = max_x - button_size - gap;
+            if point.y < bar_pos.y || point.y > bar_pos.y + theme.height {
+                continue;
+            }
+            let button = if point.x >= close_x {
+                Some(super::tile::TitlebarButton::Close)
+            } else if point.x >= max_x {
+                Some(super::tile::TitlebarButton::Maximize)
+            } else if point.x >= min_x {
+                Some(super::tile::TitlebarButton::Minimize)
+            } else {
+                None
+            };
+            if let Some(button) = button {
+                return Some((tile.window().id().clone(), button));
+            }
+        }
+        None
+    }
+
     pub fn titlebar_at(&self, point: Point<f64, Logical>) -> Option<W::Id> {
         let active = self.active_window().map(|window| window.id().clone());
         for (tile, tile_pos) in self.floating.tiles_with_render_positions() {
@@ -2119,6 +2160,26 @@ impl<W: LayoutElement> Workspace<W> {
         changed
     }
 
+    pub fn toggle_rollup_window(&mut self, id: &W::Id) -> bool {
+        let Some(tile) = self
+            .floating
+            .tiles_mut()
+            .find(|tile| tile.window().id() == id)
+        else {
+            return false;
+        };
+        let rolled_up = tile.is_rolled_up();
+        tile.set_rolled_up(!rolled_up)
+    }
+
+    pub fn unroll_minimized_windows(&mut self) -> bool {
+        let mut changed = false;
+        for tile in self.floating.tiles_mut() {
+            changed |= tile.set_rolled_up(false);
+        }
+        changed
+    }
+
     pub fn layout_mode(&self) -> WorkspaceLayoutMode {
         self.layout_mode
     }
@@ -2133,6 +2194,11 @@ impl<W: LayoutElement> Workspace<W> {
         self.layout_mode = layout_mode;
         self.scrolling
             .set_force_view_start(layout_mode == WorkspaceLayoutMode::MasterStack);
+        if layout_mode != WorkspaceLayoutMode::Floating {
+            for tile in self.floating.tiles_mut() {
+                tile.set_rolled_up(false);
+            }
+        }
 
         let ids = match (old_mode, layout_mode) {
             (_, WorkspaceLayoutMode::Floating) => self

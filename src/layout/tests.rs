@@ -3591,7 +3591,13 @@ fn floating_titlebar_hover_and_close_geometry() {
     );
 
     let close = Point::from((bar_pos.x + window_width - 2., bar_pos.y + 2.));
-    assert_eq!(workspace.titlebar_close_at(close), Some(id));
+    assert_eq!(workspace.titlebar_close_at(close), Some(id.clone()));
+
+    assert!(workspace.toggle_rollup_window(&id));
+    assert!(workspace.has_rolled_up_window());
+    assert!(workspace.floating().tiles().next().unwrap().is_rolled_up());
+    assert!(workspace.unroll_minimized_windows());
+    assert!(!workspace.floating().tiles().next().unwrap().is_rolled_up());
 
     assert!(workspace.update_titlebar_hover(bar_pos + Point::from((10., 100.))));
     assert!(!workspace

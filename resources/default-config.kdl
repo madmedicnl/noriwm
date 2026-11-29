@@ -493,6 +493,9 @@ binds {
     // Mod+Shift+Ctrl+Left  { move-window-to-monitor-left; }
     // ...
 
+    // Unroll all floating windows rolled up with the titlebar minimize button.
+    Mod+Shift+N { restore-minimized; }
+
     Mod+Page_Down      { focus-workspace-down; }
     Mod+Page_Up        { focus-workspace-up; }
     Mod+U              { focus-workspace-down; }

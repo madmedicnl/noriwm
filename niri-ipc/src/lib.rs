@@ -1061,6 +1061,16 @@ pub enum Action {
     ToggleWorkspaceFloating {},
     /// Toggle the focused workspace between the master-stack and scrolling layout.
     ToggleWorkspaceMasterStack {},
+    /// Unroll rolled-up floating windows.
+    RestoreMinimized {},
+    /// Roll a floating window up to its titlebar.
+    MinimizeWindow {
+        /// Id of the window to minimize.
+        ///
+        /// If `None`, uses the focused window.
+        #[cfg_attr(feature = "clap", arg(long))]
+        id: Option<u64>,
+    },
     /// Move the focused window between the floating and the tiling layout.
     ToggleWindowFloating {
         /// Id of the window to move.

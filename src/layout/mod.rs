@@ -499,6 +499,7 @@ pub enum ConfigureIntent {
 }
 
 /// Tile that was just removed from the layout.
+#[derive(Debug)]
 pub struct RemovedTile<W: LayoutElement> {
     tile: Tile<W>,
     /// Width of the column the tile was in.
@@ -3295,6 +3296,15 @@ impl<W: LayoutElement> Layout<W> {
         workspace.set_layout_mode(mode);
     }
 
+    pub fn titlebar_button_at(
+        &self,
+        output: &Output,
+        point: Point<f64, Logical>,
+    ) -> Option<(W::Id, crate::layout::tile::TitlebarButton)> {
+        let mon = self.monitor_for_output(output)?;
+        mon.active_workspace_ref().titlebar_button_at(point)
+    }
+
     pub fn titlebar_at(&self, output: &Output, point: Point<f64, Logical>) -> Option<W::Id> {
         let mon = self.monitor_for_output(output)?;
         mon.active_workspace_ref().titlebar_at(point)
@@ -3311,6 +3321,23 @@ impl<W: LayoutElement> Layout<W> {
         };
         let ws = mon.active_workspace();
         ws.update_titlebar_hover(point)
+    }
+
+    pub fn toggle_rollup_window(&mut self, window: &W::Id) -> bool {
+        for ws in self.workspaces_mut() {
+            if ws.has_window(window) {
+                return ws.toggle_rollup_window(window);
+            }
+        }
+        false
+    }
+
+    pub fn unroll_minimized_windows(&mut self) -> bool {
+        let mut changed = false;
+        for ws in self.workspaces_mut() {
+            changed |= ws.unroll_minimized_windows();
+        }
+        changed
     }
 
     pub fn toggle_workspace_master_stack(&mut self) {

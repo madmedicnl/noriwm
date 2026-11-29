@@ -52,6 +52,8 @@ pub struct Tile<W: LayoutElement> {
 
     titlebar_hovered: bool,
 
+    rolled_up: bool,
+
     titlebar_anim: RefCell<Option<TitlebarAnimation>>,
 
     titlebar_texture: RefCell<Option<TitlebarTexture>>,
@@ -133,6 +135,13 @@ pub struct Tile<W: LayoutElement> {
 
     /// Configurable properties of the layout.
     pub(super) options: Rc<Options>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TitlebarButton {
+    Minimize,
+    Maximize,
+    Close,
 }
 
 niri_render_elements! {
@@ -235,6 +244,7 @@ impl<W: LayoutElement> Tile<W> {
             window,
             floating: false,
             titlebar_hovered: false,
+            rolled_up: false,
             titlebar_anim: RefCell::new(None),
             titlebar_texture: RefCell::new(None),
             border: FocusRing::new(border_config.into()),
@@ -607,6 +617,19 @@ impl<W: LayoutElement> Tile<W> {
 
     pub fn set_floating(&mut self, floating: bool) {
         self.floating = floating;
+        if !floating {
+            self.rolled_up = false;
+        }
+    }
+
+    pub fn is_rolled_up(&self) -> bool {
+        self.rolled_up
+    }
+
+    pub fn set_rolled_up(&mut self, rolled_up: bool) -> bool {
+        let changed = self.rolled_up != rolled_up;
+        self.rolled_up = rolled_up;
+        changed
     }
 
     pub fn titlebar_hovered(&self) -> bool {
@@ -989,6 +1012,10 @@ impl<W: LayoutElement> Tile<W> {
         let offset = self.bob_offset();
         let point = point - offset;
 
+        if self.rolled_up {
+            return None;
+        }
+
         if self.is_in_input_region(point) {
             let win_pos = self.buf_loc() + offset;
             Some(HitType::Input { win_pos })
@@ -1169,6 +1196,13 @@ impl<W: LayoutElement> Tile<W> {
         let window_render_loc = location + window_loc;
         let area = Rectangle::new(window_render_loc, animated_window_size);
         xray_pos = xray_pos.offset(window_loc);
+
+        if self.rolled_up && self.sizing_mode.is_normal() {
+            self.render_titlebar(ctx.as_gles(), window_render_loc, focus_ring, &mut |elem| {
+                push(elem.into());
+            });
+            return;
+        }
 
         let rules = self.window.rules();
 
@@ -1785,8 +1819,11 @@ fn render_titlebar_texture(
 
     if height_px > 8 {
         let padding: i32 = to_physical_precise_round(scale, 6.);
-        let close_size = (height_px - padding * 2).max(1);
-        let close_x = width_px - close_size - padding;
+        let gap: i32 = to_physical_precise_round(scale, 4.);
+        let button_size = (height_px - padding * 2).max(1);
+        let close_x = width_px - button_size - padding;
+        let max_x = close_x - button_size - gap;
+        let min_x = max_x - button_size - gap;
 
         let mut font = FontDescription::from_string("sans 12px");
         font.set_absolute_size(
@@ -1796,7 +1833,7 @@ fn render_titlebar_texture(
         layout.context().set_round_glyph_positions(false);
         layout.set_font_description(Some(&font));
         layout.set_ellipsize(pangocairo::pango::EllipsizeMode::End);
-        layout.set_width((close_x - padding * 2).max(1) * pangocairo::pango::SCALE);
+        layout.set_width((min_x - padding * 2).max(1) * pangocairo::pango::SCALE);
         layout.set_text(title);
         layout.set_alignment(Alignment::Left);
 
@@ -1813,27 +1850,45 @@ fn render_titlebar_texture(
         cr.rectangle(
             close_x as f64,
             padding as f64,
-            close_size as f64,
-            close_size as f64,
+            button_size as f64,
+            button_size as f64,
         );
         cr.fill()?;
 
-        let inset = (close_size as f64 * 0.3).max(1.);
+        let inset = (button_size as f64 * 0.3).max(1.);
         let [r, g, b, a] = theme.close_symbol_color.to_array_unpremul();
         cr.set_source_rgba(r.into(), g.into(), b.into(), a.into());
         cr.set_line_width(scale.max(1.));
         cr.move_to(close_x as f64 + inset, padding as f64 + inset);
         cr.line_to(
-            (close_x + close_size) as f64 - inset,
-            (padding + close_size) as f64 - inset,
+            (close_x + button_size) as f64 - inset,
+            (padding + button_size) as f64 - inset,
         );
         cr.move_to(
-            (close_x + close_size) as f64 - inset,
+            (close_x + button_size) as f64 - inset,
             padding as f64 + inset,
         );
         cr.line_to(
             close_x as f64 + inset,
-            (padding + close_size) as f64 - inset,
+            (padding + button_size) as f64 - inset,
+        );
+        cr.stroke()?;
+
+        // Minimize: a horizontal line. Maximize: a square outline.
+        let [r, g, b, a] = theme.border_color.to_array_unpremul();
+        cr.set_source_rgba(r.into(), g.into(), b.into(), a.into());
+        cr.set_line_width(scale.max(1.));
+        let min_cx = min_x as f64 + button_size as f64 / 2.;
+        cr.move_to(min_cx - inset, padding as f64 + button_size as f64 / 2.);
+        cr.line_to(min_cx + inset, padding as f64 + button_size as f64 / 2.);
+        cr.stroke()?;
+
+        let max_cx = max_x as f64 + button_size as f64 / 2.;
+        cr.rectangle(
+            max_cx - inset,
+            padding as f64 + button_size as f64 / 2. - inset,
+            inset * 2.,
+            inset * 2.,
         );
         cr.stroke()?;
     }

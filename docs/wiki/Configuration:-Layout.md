@@ -607,6 +607,10 @@ layout {
 
 Colors accept alpha. The block can also be set inside a named workspace's
 `layout {}` block, so floating workspaces can use a different titlebar theme.
-The close button in the expanded bar closes the floating window. Dragging the
-bar moves the floating window. Expanding and collapsing use the window-movement
-animation setting.
+The titlebar has minimize, maximize and close buttons. Minimize rolls the
+floating window up so only its titlebar remains. Pressing minimize again, or
+binding `restore-minimized` (by default `Mod+Shift+N`), unrolls it. Switching
+the workspace to scrolling or master-stack also unrolls floating windows.
+Maximize uses niri's normal maximized window state. Close sends a normal window
+close. Dragging the bar moves the floating window. Expanding and collapsing use
+the window-movement animation setting.

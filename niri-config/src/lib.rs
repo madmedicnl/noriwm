@@ -2035,6 +2035,10 @@ mod tests {
                         a: 1.0,
                     },
                 },
+                master_stack: MasterStack {
+                    max_stack_windows: 3,
+                    auto_promote: true,
+                },
             },
             prefer_no_csd: true,
             cursor: Cursor {
@@ -3142,6 +3146,24 @@ mod tests {
         "#,
         );
     }
+    #[test]
+    fn parses_master_stack_options() {
+        let config = Config::parse_mem(
+            r#"
+layout {
+    master-stack {
+        max-stack-windows 2
+        auto-promote false
+    }
+}
+"#,
+        )
+        .expect("config should parse");
+
+        assert_eq!(config.layout.master_stack.max_stack_windows, 2);
+        assert!(!config.layout.master_stack.auto_promote);
+    }
+
     #[test]
     fn parses_floating_titlebar_theme() {
         let config = Config::parse_mem(

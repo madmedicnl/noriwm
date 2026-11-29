@@ -150,12 +150,31 @@ workspace "code" {
 }
 ```
 
-New normal windows open in the stack, but the focused window is moved into the
-master slot. Focusing a stack window (by keyboard, click or focus-follows-mouse)
-swaps it with the current master. The master column uses 58% of the view and the
-stack uses 42%, together filling the working area with the normal gaps. Closing the master promotes the first
-stack window. Only normal tiled windows participate; dialogs and windows that
-request floating stay in the floating layer.
+New normal windows open in the stack, but the focused stack window is moved into
+the master slot. Focusing a stack window (by keyboard, click or
+focus-follows-mouse) swaps it with the current master. The master column uses
+58% of the view and the stack uses 42%, together filling the working area with
+the normal gaps. Closing the master promotes the first stack window. Only normal
+tiled windows participate; dialogs and windows that request floating stay in the
+floating layer.
+
+By default the stack holds at most three windows. When it is full, new normal
+windows open in a new column to the right of the stack, so they do not make the
+stack taller. The limit and automatic promotion are configurable:
+
+```kdl
+layout {
+    master-stack {
+        max-stack-windows 3
+        auto-promote true
+    }
+}
+```
+
+Set `auto-promote` to `false` if focusing a stack window should not immediately
+swap it with master. Keyboard ordering still works; focusing an overflow column
+does not disturb the master unless you explicitly move it with
+`move-window-up`.
 
 For keyboard ordering, `move-window-down` sends the focused master to the top
 of the stack and keeps focus on it. Repeated presses move it further down;

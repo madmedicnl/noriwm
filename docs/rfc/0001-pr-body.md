@@ -19,9 +19,10 @@ the titlebar is disabled by default, and no new keybindings are installed.
   - `toggle-workspace-master-stack`
   - `restore-minimized`
 - Floating workspaces open new normal windows in the floating layer.
-- Master-stack workspaces keep one master column and one stack column. The
-  focused window becomes master; closing the master promotes the first stack
-  window.
+- Master-stack workspaces keep one master column and one stack column. A focused
+  stack window becomes master; closing the master promotes the first stack
+  window. The stack holds three windows by default; extra windows open in a new
+  column to the right. The limit and auto-promotion are configurable.
 - `move-window-up` / `move-window-down` arrange the master/stack order from the
   keyboard. At the top of the stack, moving up promotes the window back to
   master.
@@ -45,6 +46,11 @@ workspace "code" {
 }
 
 layout {
+    master-stack {
+        max-stack-windows 3
+        auto-promote true
+    }
+
     titlebar {
         height 22
         background-color "#303d3add"

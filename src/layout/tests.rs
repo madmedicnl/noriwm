@@ -3547,6 +3547,114 @@ fn new_windows_use_master_and_stack_columns() {
 }
 
 #[test]
+fn master_stack_caps_the_stack_and_opens_extra_windows_beside_it() {
+    let options = Options {
+        layout: niri_config::Layout {
+            master_stack: niri_config::MasterStack {
+                max_stack_windows: 2,
+                auto_promote: true,
+            },
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    let ops = [
+        Op::AddOutput(1),
+        Op::AddNamedWorkspace {
+            ws_name: 1,
+            output_names: vec![],
+            layout_config: None,
+        },
+        Op::SetWorkspaceLayoutMode {
+            ws_name: 1,
+            mode: WorkspaceLayoutMode::MasterStack,
+        },
+        Op::AddWindowToNamedWorkspace {
+            params: TestWindowParams::new(1),
+            ws_name: 1,
+        },
+        Op::AddWindowToNamedWorkspace {
+            params: TestWindowParams::new(2),
+            ws_name: 1,
+        },
+        Op::AddWindowToNamedWorkspace {
+            params: TestWindowParams::new(3),
+            ws_name: 1,
+        },
+        Op::AddWindowToNamedWorkspace {
+            params: TestWindowParams::new(4),
+            ws_name: 1,
+        },
+    ];
+
+    let layout = check_ops_with_options(options, ops);
+    let (_, _, workspace) = layout
+        .workspaces()
+        .find(|(_, _, workspace)| workspace.name() == Some(&"ws1".to_string()))
+        .unwrap();
+
+    let mut columns = workspace.scrolling().columns();
+    let master = columns.next().unwrap();
+    let stack = columns.next().unwrap();
+    let overflow = columns.next().unwrap();
+
+    assert_eq!(workspace.scrolling().columns().count(), 3);
+    assert!(master.contains(&1));
+    assert_eq!(stack.tile_count(), 2);
+    assert!(stack.contains(&2));
+    assert!(stack.contains(&3));
+    assert_eq!(overflow.tile_count(), 1);
+    assert!(overflow.contains(&4));
+}
+
+#[test]
+fn master_stack_auto_promote_can_be_disabled() {
+    let options = Options {
+        layout: niri_config::Layout {
+            master_stack: niri_config::MasterStack {
+                max_stack_windows: 3,
+                auto_promote: false,
+            },
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    let ops = [
+        Op::AddOutput(1),
+        Op::AddNamedWorkspace {
+            ws_name: 1,
+            output_names: vec![],
+            layout_config: None,
+        },
+        Op::SetWorkspaceLayoutMode {
+            ws_name: 1,
+            mode: WorkspaceLayoutMode::MasterStack,
+        },
+        Op::AddWindowToNamedWorkspace {
+            params: TestWindowParams::new(1),
+            ws_name: 1,
+        },
+        Op::AddWindowToNamedWorkspace {
+            params: TestWindowParams::new(2),
+            ws_name: 1,
+        },
+    ];
+
+    let mut layout = check_ops_with_options(options, ops);
+    let workspace = layout
+        .workspaces_mut()
+        .find(|workspace| workspace.name() == Some(&"ws1".to_string()))
+        .unwrap();
+    workspace.update_render_elements(true, RenderLayer::Normal);
+
+    let mut columns = workspace.scrolling().columns();
+    let master = columns.next().unwrap();
+    let stack = columns.next().unwrap();
+    assert!(master.contains(&1));
+    assert!(stack.contains(&2));
+}
+
+#[test]
 fn master_stack_focus_promotes_the_active_stack_window() {
     let ops = [
         Op::AddOutput(1),

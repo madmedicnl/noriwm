@@ -400,8 +400,22 @@ impl<W: LayoutElement> Workspace<W> {
         self.scrolling.are_transitions_ongoing() || self.floating.are_transitions_ongoing()
     }
 
+    fn max_stack_windows(&self) -> usize {
+        usize::from(self.options.layout.master_stack.max_stack_windows.max(1))
+    }
+
+    fn stack_tile_count(&self) -> usize {
+        self.scrolling
+            .columns()
+            .nth(1)
+            .map_or(0, |column| column.tile_count())
+    }
+
     fn follow_master_stack_focus(&mut self) {
         if self.layout_mode != WorkspaceLayoutMode::MasterStack || self.floating_is_active.get() {
+            return;
+        }
+        if !self.options.layout.master_stack.auto_promote {
             return;
         }
         let Some(active) = self
@@ -429,14 +443,13 @@ impl<W: LayoutElement> Workspace<W> {
             }
             self.master_stack_ordering = None;
         }
-        if self.scrolling.columns().count() > 2 {
-            self.arrange_master_stack();
-        }
         let column_idx = self
             .scrolling
             .columns()
             .position(|column| column.contains(&active));
-        if column_idx.is_some_and(|idx| idx > 0) {
+        // Overflow columns beyond the stack stay where they are. Only the stack column swaps
+        // with master automatically; focusing an overflow window does not disturb the layout.
+        if column_idx == Some(1) {
             self.scrolling.activate_window(&active);
             self.scrolling
                 .swap_window_in_direction(ScrollDirection::Left, true);
@@ -2460,13 +2473,19 @@ impl<W: LayoutElement> Workspace<W> {
     }
 
     fn arrange_master_stack(&mut self) {
-        if self.scrolling.columns().count() > 2 {
-            // Keep the master column and merge every remaining column into the
-            // stack column. consume_into_column() moves one tile per call.
+        let max_stack = self.max_stack_windows();
+
+        // Move excess stack windows out to new columns on the right.
+        while self.stack_tile_count() > max_stack {
+            self.scrolling.focus_column(1);
+            self.scrolling.expel_from_column();
+        }
+
+        // Fill the stack from the following columns, but leave anything beyond the limit as
+        // separate columns to the right of the stack.
+        while self.scrolling.columns().count() > 2 && self.stack_tile_count() < max_stack {
             self.scrolling.focus_column(2);
-            while self.scrolling.columns().count() > 2 {
-                self.scrolling.consume_into_column();
-            }
+            self.scrolling.consume_into_column();
         }
 
         self.configure_master_stack_widths();
@@ -2490,9 +2509,11 @@ impl<W: LayoutElement> Workspace<W> {
         );
 
         if columns > 1 {
-            self.scrolling.focus_column(2);
-            self.scrolling
-                .set_window_width(None, SizeChange::SetProportion(42.));
+            for idx in 2..=columns {
+                self.scrolling.focus_column(idx);
+                self.scrolling
+                    .set_window_width(None, SizeChange::SetProportion(42.));
+            }
         }
 
         if let Some(active) = active {
@@ -2521,7 +2542,15 @@ impl<W: LayoutElement> Workspace<W> {
             1 => self
                 .scrolling
                 .add_tile(Some(1), tile, activate, width, is_full_width, anim),
-            _ => self.scrolling.add_tile_to_column(1, None, tile, activate),
+            _ => {
+                if self.stack_tile_count() < self.max_stack_windows() {
+                    self.scrolling.add_tile_to_column(1, None, tile, activate);
+                } else {
+                    // The stack is full: open the new window in its own column next to it.
+                    self.scrolling
+                        .add_tile(Some(2), tile, activate, width, is_full_width, anim);
+                }
+            }
         }
 
         self.configure_master_stack_widths();

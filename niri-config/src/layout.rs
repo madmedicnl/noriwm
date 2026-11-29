@@ -26,6 +26,7 @@ pub struct Layout {
     pub background_color: Color,
     pub fullscreen_backdrop_color: Color,
     pub titlebar: Titlebar,
+    pub master_stack: MasterStack,
 }
 
 impl Default for Layout {
@@ -56,6 +57,7 @@ impl Default for Layout {
             background_color: DEFAULT_BACKGROUND_COLOR,
             fullscreen_backdrop_color: Color::from_array_unpremul([0., 0., 0., 1.]),
             titlebar: Titlebar::default(),
+            master_stack: MasterStack::default(),
         }
     }
 }
@@ -85,7 +87,7 @@ impl MergeWith<LayoutPart> for Layout {
             fullscreen_backdrop_color,
         );
 
-        merge!((self, part), titlebar);
+        merge!((self, part), titlebar, master_stack);
 
         if let Some(x) = part.default_column_width {
             self.default_column_width = x.0;
@@ -137,6 +139,8 @@ pub struct LayoutPart {
     pub fullscreen_backdrop_color: Option<Color>,
     #[knuffel(child)]
     pub titlebar: Option<TitlebarPart>,
+    #[knuffel(child)]
+    pub master_stack: Option<MasterStackPart>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -198,6 +202,41 @@ impl MergeWith<TitlebarPart> for Titlebar {
             close_symbol_color,
             border_color,
         );
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct MasterStack {
+    /// Maximum number of windows in the stack column. New windows open in a new column to the
+    /// right of the stack once it is full.
+    pub max_stack_windows: u8,
+    /// Whether focusing a stack window automatically promotes it to the master slot.
+    pub auto_promote: bool,
+}
+
+#[derive(knuffel::Decode, Debug, Clone, Default, PartialEq)]
+pub struct MasterStackPart {
+    #[knuffel(child, unwrap(argument))]
+    pub max_stack_windows: Option<u8>,
+    #[knuffel(child)]
+    pub auto_promote: Option<Flag>,
+}
+
+impl Default for MasterStack {
+    fn default() -> Self {
+        Self {
+            max_stack_windows: 3,
+            auto_promote: true,
+        }
+    }
+}
+
+impl MergeWith<MasterStackPart> for MasterStack {
+    fn merge_with(&mut self, part: &MasterStackPart) {
+        if let Some(max_stack_windows) = part.max_stack_windows {
+            self.max_stack_windows = max_stack_windows.max(1);
+        }
+        merge!((self, part), auto_promote);
     }
 }
 

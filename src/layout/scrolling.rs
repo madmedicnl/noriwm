@@ -4502,6 +4502,10 @@ impl<W: LayoutElement> Column<W> {
         self.tiles.get(idx).map(|tile| tile.window().id())
     }
 
+    pub fn tile_count(&self) -> usize {
+        self.tiles.len()
+    }
+
     fn activate_idx(&mut self, idx: usize) -> bool {
         if self.active_tile_idx == idx {
             return false;

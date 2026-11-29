@@ -262,6 +262,14 @@ layout {
     //     close-symbol-color "#fffff0"
     // }
 
+    // Master-stack tuning. The stack holds at most three windows by default; extra
+    // windows open in a new column to the right. Disable auto-promote if focusing a
+    // stack window should not immediately swap it with the master window.
+    // master-stack {
+    //     max-stack-windows 3
+    //     auto-promote true
+    // }
+
     // Struts shrink the area occupied by windows, similarly to layer-shell panels.
     // You can think of them as a kind of outer gaps. They are set in logical pixels.
     // Left and right struts will cause the next window to the side to always be visible.

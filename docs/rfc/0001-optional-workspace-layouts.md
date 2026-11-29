@@ -117,12 +117,29 @@ With `layout-mode "master-stack"`:
 - The master column takes 58% of the working area, and the stack column takes
   42%. niri subtracts gaps from proportional widths, so the two columns fill the
   working area with the normal gaps.
-- The focused window is promoted to master. This applies to keyboard focus,
-  clicks, focus-follows-mouse, and newly opened windows.
+- A focused stack window is promoted to master. This applies to keyboard focus,
+  clicks, and focus-follows-mouse.
+- The stack holds at most three windows by default. When it is full, new normal
+  windows open in a new column to the right of the stack instead of making the
+  stack taller. Focusing an overflow column does not disturb the master.
 - Closing the master promotes the first stack window.
 - Only normal tiled windows participate. Dialogs and explicitly floating
   windows stay in the floating layer.
 - Switching back to scrolling keeps the current column/tile order.
+- The stack limit and automatic promotion are configurable:
+
+```kdl
+layout {
+    master-stack {
+        max-stack-windows 3
+        auto-promote true
+    }
+}
+```
+
+Set `auto-promote false` to stop stack focus from swapping with master. This
+also makes the layout less sensitive to focus-follows-mouse; keyboard ordering
+still works.
 
 Keyboard ordering:
 
@@ -286,8 +303,8 @@ the existing non-raising behavior, this could become a separate
   in sync with upstream changes.
 - **Behavior changes:** focus-follows-mouse raising and edge-drag resizing are
   visible behavior changes, even if opt-in.
-- **Configuration surface:** `layout-mode`, `titlebar`, and the new actions
-  become API that must remain stable if upstreamed.
+- **Configuration surface:** `layout-mode`, `master-stack`, `titlebar`, and the
+  new actions become API that must remain stable if upstreamed.
 - **Duplicate decoration work:** clients with custom CSD may look inconsistent
   with the server-side bar.
 

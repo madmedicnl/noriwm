@@ -86,11 +86,11 @@ binds {
 
 ![Master-stack workspace](images/master-stack.png)
 
-*Master-stack workspace with one master column and a two-window stack.*
+*Real session: a master/stack workspace with floating utility windows on top.*
 
 ![Floating window titlebar](images/floating-titlebar.png)
 
-*Floating window with the opt-in thin titlebar.*
+*Nemo floating over a tiled workspace, with the opt-in thin titlebar and its title, minimize, maximize and close controls.*
 
 A short GIF of keyboard stack ordering and roll-up/unroll is still to be
 recorded.

@@ -69,7 +69,17 @@ fn axis_discrete_overflow() {
 
 #[test]
 fn floating_edge_drag_resizes() {
-    let (mut f, id, surface) = set_up(Config::default());
+    let config = Config {
+        layout: Layout {
+            titlebar: Titlebar {
+                height: 22.,
+                ..Default::default()
+            },
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    let (mut f, id, surface) = set_up(config);
     let _ = f.client(id).window(&surface).recent_configures();
 
     let output = f.niri_output(1);
@@ -87,6 +97,52 @@ fn floating_edge_drag_resizes() {
     pointer_absolute(&mut f, id, x, y);
     pointer_button(&mut f, id, wl_pointer::ButtonState::Pressed);
     pointer_absolute(&mut f, id, x + 80., y);
+    pointer_button(&mut f, id, wl_pointer::ButtonState::Released);
+    f.double_roundtrip(id);
+
+    let width = f
+        .client(id)
+        .window(&surface)
+        .recent_configures()
+        .last()
+        .map(|c| c.size.0)
+        .unwrap_or(100);
+    assert!(
+        width > 150,
+        "expected the window to grow, got width {width}"
+    );
+}
+
+#[test]
+fn titlebar_corner_drag_resizes() {
+    let config = Config {
+        layout: Layout {
+            titlebar: Titlebar {
+                height: 22.,
+                ..Default::default()
+            },
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    let (mut f, id, surface) = set_up(config);
+    let _ = f.client(id).window(&surface).recent_configures();
+
+    let output = f.niri_output(1);
+    let output_origin = f
+        .niri()
+        .global_space
+        .output_geometry(&output)
+        .unwrap()
+        .loc
+        .to_f64();
+    let (tile_pos, tile_size) = floating_tile_pos_size(&mut f);
+
+    let x = output_origin.x + tile_pos.x + tile_size.w - 2.;
+    let y = output_origin.y + tile_pos.y + 2.;
+    pointer_absolute(&mut f, id, x, y);
+    pointer_button(&mut f, id, wl_pointer::ButtonState::Pressed);
+    pointer_absolute(&mut f, id, x + 80., y + 40.);
     pointer_button(&mut f, id, wl_pointer::ButtonState::Released);
     f.double_roundtrip(id);
 

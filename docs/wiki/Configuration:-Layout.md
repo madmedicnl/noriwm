@@ -610,9 +610,10 @@ The block can also be set inside a named workspace's `layout {}` block, so
 floating workspaces can use a different titlebar theme.
 Floating windows raise when focused, including through focus-follows-mouse.
 They can be resized by dragging an outer edge or corner with the left mouse
-button; only the narrow edge band starts a resize, so normal client clicks keep
-working. Holding <kbd>Mod</kbd> and right-dragging anywhere near an edge also
-resizes. The normal width and height actions apply to floating windows too.
+button, including the outer corners and side bands of the titlebar; only the
+narrow edge band starts a resize, so normal client clicks keep working. Holding
+<kbd>Mod</kbd> and right-dragging anywhere near an edge also resizes. The normal
+width and height actions apply to floating windows too.
 
 The titlebar has minimize, maximize and close buttons. Minimize rolls the
 floating window up so only its titlebar remains. Pressing minimize again, or

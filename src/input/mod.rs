@@ -80,6 +80,9 @@ use backend_ext::{NiriInputBackend as InputBackend, NiriInputDevice as _};
 
 pub const DOUBLE_CLICK_TIME: Duration = Duration::from_millis(400);
 
+/// Width of the unmodified left-drag band at the outer edge of floating windows.
+const FLOATING_RESIZE_EDGE: f64 = 8.;
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct TabletData {
     pub aspect_ratio: f64,
@@ -3453,6 +3456,7 @@ impl State {
             if button == Some(MouseButton::Left) {
                 let location = pointer.current_location();
                 if let Some((output, pos_within_output)) = self.niri.output_under(location) {
+                    let output = output.clone();
                     if let Some((id, action)) = self
                         .niri
                         .layout
@@ -3480,6 +3484,46 @@ impl State {
                         }
                         self.niri.suppressed_buttons.insert(button_code);
                         return;
+                    }
+
+                    // The titlebar itself is the top edge of a floating window. Allow its outer
+                    // corners and side bands to resize too, before treating the click as a drag
+                    // or double-click.
+                    if let Some(id) = self.niri.layout.titlebar_at(&output, pos_within_output) {
+                        if let Some(edges) = self.niri.layout.floating_resize_edges_under(
+                            &output,
+                            pos_within_output,
+                            FLOATING_RESIZE_EDGE,
+                        ) {
+                            let window = self
+                                .niri
+                                .layout
+                                .windows()
+                                .find(|(_, mapped)| mapped.window == id)
+                                .map(|(_, mapped)| mapped.window.clone());
+                            if let Some(window) = window {
+                                self.niri.layout.activate_window(&window);
+                                if self
+                                    .niri
+                                    .layout
+                                    .interactive_resize_begin(window.clone(), edges)
+                                {
+                                    let start_data = PointerGrabStartData {
+                                        focus: None,
+                                        button: button_code,
+                                        location,
+                                    };
+                                    let start_data = AnyStartData::Pointer(start_data);
+                                    let grab = ResizeGrab::new(start_data, window);
+                                    pointer.set_grab(self, grab, serial, Focus::Clear);
+                                    self.niri.cursor_manager.set_cursor_image(
+                                        CursorImageStatus::Named(edges.cursor_icon()),
+                                    );
+                                    self.niri.queue_redraw_all();
+                                    return;
+                                }
+                            }
+                        }
                     }
 
                     if let Some(id) = self.niri.layout.titlebar_at(&output, pos_within_output) {
@@ -3546,7 +3590,7 @@ impl State {
                             if let Some(edges) = self.niri.layout.floating_resize_edges_under(
                                 output,
                                 pos_within_output,
-                                6.,
+                                FLOATING_RESIZE_EDGE,
                             ) {
                                 self.niri.layout.activate_window(&window);
                                 if self

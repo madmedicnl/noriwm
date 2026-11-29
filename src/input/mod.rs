@@ -3449,6 +3449,38 @@ impl State {
                         self.niri.suppressed_buttons.insert(button_code);
                         return;
                     }
+
+                    if let Some(id) = self.niri.layout.titlebar_at(&output, pos_within_output) {
+                        let window = self
+                            .niri
+                            .layout
+                            .windows()
+                            .find(|(_, mapped)| mapped.window == id)
+                            .map(|(_, mapped)| mapped.window.clone());
+                        if let Some(window) = window {
+                            self.niri.layout.activate_window(&window);
+                            let start_data = PointerGrabStartData {
+                                focus: None,
+                                button: button_code,
+                                location,
+                            };
+                            if let Some(grab) = MoveGrab::new(
+                                self,
+                                AnyStartData::Pointer(start_data),
+                                window,
+                                false,
+                                Some(CursorIcon::Grabbing),
+                            ) {
+                                pointer.set_grab(self, grab, serial, Focus::Clear);
+                                self.niri.cursor_manager.set_cursor_image(
+                                    CursorImageStatus::Named(CursorIcon::Grabbing),
+                                );
+                                self.niri.queue_redraw_all();
+                                self.niri.suppressed_buttons.insert(button_code);
+                                return;
+                            }
+                        }
+                    }
                 }
             }
 

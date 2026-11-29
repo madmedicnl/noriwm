@@ -3585,6 +3585,11 @@ fn floating_titlebar_hover_and_close_geometry() {
         .unwrap()
         .titlebar_hovered());
 
+    assert_eq!(
+        workspace.titlebar_at(bar_pos + Point::from((10., 10.))),
+        Some(id.clone())
+    );
+
     let close = Point::from((bar_pos.x + window_width - 2., bar_pos.y + 2.));
     assert_eq!(workspace.titlebar_close_at(close), Some(id));
 

@@ -52,6 +52,8 @@ pub struct Tile<W: LayoutElement> {
 
     titlebar_hovered: bool,
 
+    titlebar_anim: RefCell<Option<TitlebarAnimation>>,
+
     titlebar_texture: RefCell<Option<TitlebarTexture>>,
 
     /// The border around the window.
@@ -137,6 +139,12 @@ niri_render_elements! {
     TitlebarRenderElement => {
         Texture = crate::render_helpers::primary_gpu_texture::PrimaryGpuTextureRenderElement,
     }
+}
+
+#[derive(Debug)]
+struct TitlebarAnimation {
+    target: f64,
+    anim: Animation,
 }
 
 #[derive(Debug, Clone)]
@@ -227,6 +235,7 @@ impl<W: LayoutElement> Tile<W> {
             window,
             floating: false,
             titlebar_hovered: false,
+            titlebar_anim: RefCell::new(None),
             titlebar_texture: RefCell::new(None),
             border: FocusRing::new(border_config.into()),
             focus_ring: FocusRing::new(focus_ring_config),
@@ -483,7 +492,13 @@ impl<W: LayoutElement> Tile<W> {
     }
 
     pub fn are_animations_ongoing(&self) -> bool {
-        self.are_transitions_ongoing() || self.window.rules().baba_is_float == Some(true)
+        self.are_transitions_ongoing()
+            || self.window.rules().baba_is_float == Some(true)
+            || self
+                .titlebar_anim
+                .borrow()
+                .as_ref()
+                .is_some_and(|anim| !anim.anim.is_done())
     }
 
     pub fn are_transitions_ongoing(&self) -> bool {
@@ -1422,28 +1437,59 @@ impl<W: LayoutElement> Tile<W> {
         }
 
         let theme = &self.options.layout.titlebar;
-        let height = if active || self.titlebar_hovered {
+        let target_height = if active || self.titlebar_hovered {
             theme.height
         } else {
             theme.peek_height
         };
         let width = self.window_size().w;
-        if width <= 0. || height <= 0. {
+        if width <= 0. || theme.height <= 0. {
             return;
         }
+
+        let mut anim = self.titlebar_anim.borrow_mut();
+        if anim
+            .as_ref()
+            .is_none_or(|anim| anim.target != target_height)
+        {
+            let current = anim
+                .as_ref()
+                .map_or(target_height, |anim| anim.anim.value());
+            *anim = Some(TitlebarAnimation {
+                target: target_height,
+                anim: Animation::new(
+                    self.clock.clone(),
+                    current,
+                    target_height,
+                    0.,
+                    self.options.animations.window_movement.0,
+                ),
+            });
+        }
+        let height = anim
+            .as_ref()
+            .map_or(target_height, |anim| anim.anim.value())
+            .clamp(0., theme.height);
 
         let title = self.window.title().unwrap_or_default();
         let mut cache = self.titlebar_texture.borrow_mut();
         let needs_render = cache.as_ref().is_none_or(|cache| {
             cache.title != title
                 || cache.width != width
-                || cache.height != height
+                || cache.height != theme.height
                 || cache.scale != self.scale
                 || cache.theme != *theme
         });
 
         if needs_render {
-            match render_titlebar_texture(ctx.renderer, &title, width, height, self.scale, theme) {
+            match render_titlebar_texture(
+                ctx.renderer,
+                &title,
+                width,
+                theme.height,
+                self.scale,
+                theme,
+            ) {
                 Ok(texture) => *cache = Some(texture),
                 Err(err) => warn!("error rendering floating titlebar: {err:?}"),
             }
@@ -1457,7 +1503,7 @@ impl<W: LayoutElement> Tile<W> {
             cache.buffer.clone(),
             location,
             1.,
-            None,
+            Some(Rectangle::from_size(Size::from((width, height)))),
             Some(Size::from((width, height))),
             Kind::Unspecified,
         );

@@ -607,4 +607,6 @@ layout {
 
 Colors accept alpha. The block can also be set inside a named workspace's
 `layout {}` block, so floating workspaces can use a different titlebar theme.
-The close button in the expanded bar closes the floating window.
+The close button in the expanded bar closes the floating window. Dragging the
+bar moves the floating window. Expanding and collapsing use the window-movement
+animation setting.

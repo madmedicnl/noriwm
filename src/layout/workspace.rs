@@ -2058,6 +2058,27 @@ impl<W: LayoutElement> Workspace<W> {
     }
 
     /// Update the floating titlebar hover state for a point in workspace-view coordinates.
+    pub fn titlebar_at(&self, point: Point<f64, Logical>) -> Option<W::Id> {
+        let active = self.active_window().map(|window| window.id().clone());
+        for (tile, tile_pos) in self.floating.tiles_with_render_positions() {
+            let is_active = active.as_ref() == Some(tile.window().id());
+            if !(is_active || tile.titlebar_hovered()) {
+                continue;
+            }
+            let bar_pos = tile_pos + tile.window_loc();
+            let theme = &tile.options().layout.titlebar;
+            let size = tile.window_size();
+            if point.x >= bar_pos.x
+                && point.x <= bar_pos.x + size.w
+                && point.y >= bar_pos.y
+                && point.y <= bar_pos.y + theme.height
+            {
+                return Some(tile.window().id().clone());
+            }
+        }
+        None
+    }
+
     pub fn titlebar_close_at(&self, point: Point<f64, Logical>) -> Option<W::Id> {
         let active = self.active_window().map(|window| window.id().clone());
         for (tile, tile_pos) in self.floating.tiles_with_render_positions() {

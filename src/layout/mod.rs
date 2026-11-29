@@ -3295,6 +3295,11 @@ impl<W: LayoutElement> Layout<W> {
         workspace.set_layout_mode(mode);
     }
 
+    pub fn titlebar_at(&self, output: &Output, point: Point<f64, Logical>) -> Option<W::Id> {
+        let mon = self.monitor_for_output(output)?;
+        mon.active_workspace_ref().titlebar_at(point)
+    }
+
     pub fn titlebar_close_at(&self, output: &Output, point: Point<f64, Logical>) -> Option<W::Id> {
         let mon = self.monitor_for_output(output)?;
         mon.active_workspace_ref().titlebar_close_at(point)

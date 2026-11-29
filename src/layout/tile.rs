@@ -1505,7 +1505,7 @@ impl<W: LayoutElement> Tile<W> {
         &self,
         ctx: RenderCtx<GlesRenderer>,
         location: Point<f64, Logical>,
-        active: bool,
+        _active: bool,
         push: &mut dyn FnMut(TitlebarRenderElement),
     ) {
         if !self.floating || !self.sizing_mode.is_normal() {
@@ -1513,11 +1513,9 @@ impl<W: LayoutElement> Tile<W> {
         }
 
         let theme = &self.options.layout.titlebar;
-        let target_height = if active || self.titlebar_hovered {
-            theme.height
-        } else {
-            theme.peek_height
-        };
+        // Keep the reserved titlebar space and the drawn bar the same height.
+        // A shorter peek bar would leave an empty strip above inactive clients.
+        let target_height = theme.height;
         let width = self.window_size().w;
         if width <= 0. || theme.height <= 0. {
             return;

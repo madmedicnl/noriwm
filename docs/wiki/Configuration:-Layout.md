@@ -586,14 +586,13 @@ layout {
 Controls the floating-window titlebar drawer. It is shown only for floating
 windows; tiled and master-stack windows never get a titlebar.
 
-The active floating window shows the full bar. Inactive floating windows show
-only a thin peek strip; hovering over the top of the window expands it.
+Floating windows all show the same thin titlebar. Focus is indicated by the
+normal focus ring and titlebar interaction, not by a different bar height.
 
 ```kdl
 layout {
     titlebar {
         height 22
-        peek-height 2
 
         background-color "#303d3add"
         text-color "#fffff0"

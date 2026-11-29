@@ -3543,6 +3543,195 @@ fn new_windows_use_master_and_stack_columns() {
 }
 
 #[test]
+fn master_stack_focus_promotes_the_active_stack_window() {
+    let ops = [
+        Op::AddOutput(1),
+        Op::AddNamedWorkspace {
+            ws_name: 1,
+            output_names: vec![],
+            layout_config: None,
+        },
+        Op::SetWorkspaceLayoutMode {
+            ws_name: 1,
+            mode: WorkspaceLayoutMode::MasterStack,
+        },
+        Op::AddWindowToNamedWorkspace {
+            params: TestWindowParams::new(1),
+            ws_name: 1,
+        },
+        Op::AddWindowToNamedWorkspace {
+            params: TestWindowParams::new(2),
+            ws_name: 1,
+        },
+        Op::AddWindowToNamedWorkspace {
+            params: TestWindowParams::new(3),
+            ws_name: 1,
+        },
+    ];
+
+    let mut layout = check_ops(ops);
+    let update = |layout: &mut Layout<TestWindow>| {
+        let workspace = layout
+            .workspaces_mut()
+            .find(|workspace| workspace.name() == Some(&"ws1".to_string()))
+            .unwrap();
+        workspace.update_render_elements(true, RenderLayer::Normal);
+
+        let mut columns = workspace.scrolling().columns();
+        let master = columns.next().unwrap();
+        let stack = columns.next().unwrap();
+        (1..=3)
+            .find(|id| master.contains(id))
+            .inspect(|id| {
+                let others: Vec<_> = (1..=3).filter(|other| *other != *id).collect();
+                for other in others {
+                    assert!(stack.contains(&other));
+                }
+            })
+            .unwrap()
+    };
+
+    // The newly opened, focused window is moved out of the stack into the master slot.
+    assert_eq!(update(&mut layout), 3);
+
+    // Changing focus to another stack window promotes that window too.
+    layout.activate_window(&1);
+    assert_eq!(update(&mut layout), 1);
+
+    layout.activate_window(&2);
+    assert_eq!(update(&mut layout), 2);
+}
+
+#[test]
+fn master_stack_keyboard_ordering_moves_windows_through_the_stack() {
+    let ops = [
+        Op::AddOutput(1),
+        Op::AddNamedWorkspace {
+            ws_name: 1,
+            output_names: vec![],
+            layout_config: None,
+        },
+        Op::SetWorkspaceLayoutMode {
+            ws_name: 1,
+            mode: WorkspaceLayoutMode::MasterStack,
+        },
+        Op::AddWindowToNamedWorkspace {
+            params: TestWindowParams::new(1),
+            ws_name: 1,
+        },
+        Op::AddWindowToNamedWorkspace {
+            params: TestWindowParams::new(2),
+            ws_name: 1,
+        },
+        Op::AddWindowToNamedWorkspace {
+            params: TestWindowParams::new(3),
+            ws_name: 1,
+        },
+    ];
+
+    let mut layout = check_ops(ops);
+    let update = |layout: &mut Layout<TestWindow>| {
+        let workspace = layout
+            .workspaces_mut()
+            .find(|workspace| workspace.name() == Some(&"ws1".to_string()))
+            .unwrap();
+        workspace.update_render_elements(true, RenderLayer::Normal);
+
+        let master = (1..=3)
+            .find(|id| {
+                workspace
+                    .scrolling()
+                    .columns()
+                    .next()
+                    .is_some_and(|column| column.contains(id))
+            })
+            .unwrap();
+        let stack: Vec<_> = workspace
+            .scrolling()
+            .columns()
+            .nth(1)
+            .map(|column| {
+                (0..column.window_id_at(0).map_or(0, |_| 2))
+                    .filter_map(|idx| column.window_id_at(idx).copied())
+                    .collect()
+            })
+            .unwrap_or_default();
+        (master, stack)
+    };
+
+    let move_window = |layout: &mut Layout<TestWindow>, up: bool| {
+        let workspace = layout
+            .workspaces_mut()
+            .find(|workspace| workspace.name() == Some(&"ws1".to_string()))
+            .unwrap();
+        if up {
+            workspace.move_up(true);
+        } else {
+            workspace.move_down(true);
+        }
+    };
+
+    assert_eq!(update(&mut layout), (3, vec![2, 1]));
+
+    // Send the focused master down; focus stays on it while it enters the stack.
+    move_window(&mut layout, false);
+    assert_eq!(update(&mut layout), (2, vec![3, 1]));
+
+    // Reorder it below the other stack window.
+    move_window(&mut layout, false);
+    assert_eq!(update(&mut layout), (2, vec![1, 3]));
+
+    // And back up again.
+    move_window(&mut layout, true);
+    assert_eq!(update(&mut layout), (2, vec![3, 1]));
+
+    // At the top of the stack, moving up promotes it back to master.
+    move_window(&mut layout, true);
+    assert_eq!(update(&mut layout), (3, vec![2, 1]));
+}
+
+#[test]
+fn focus_follows_mouse_raises_floating_windows() {
+    let ops = [
+        Op::AddOutput(0),
+        Op::AddWindow {
+            params: TestWindowParams {
+                is_floating: true,
+                ..TestWindowParams::new(0)
+            },
+        },
+        Op::AddWindow {
+            params: TestWindowParams {
+                is_floating: true,
+                ..TestWindowParams::new(1)
+            },
+        },
+        Op::AddWindow {
+            params: TestWindowParams {
+                is_floating: true,
+                ..TestWindowParams::new(2)
+            },
+        },
+    ];
+
+    let mut layout = check_ops(ops);
+    let workspace = layout
+        .workspaces_mut()
+        .find(|workspace| workspace.name().is_none())
+        .unwrap();
+
+    // Window 0 is at the bottom after opening the others.
+    let bottom = workspace.floating().tiles().last().unwrap();
+    assert_eq!(*bottom.window().id(), 0);
+
+    // Focus-follows-mouse uses this path; it must still raise the floating window.
+    assert!(workspace.activate_window_without_raising(&0));
+    assert!(workspace.floating_is_active());
+    let top = workspace.floating().tiles().next().unwrap();
+    assert_eq!(*top.window().id(), 0);
+}
+
+#[test]
 fn floating_titlebar_hover_and_close_geometry() {
     let options = Options {
         layout: niri_config::Layout {
@@ -3588,7 +3777,23 @@ fn floating_titlebar_hover_and_close_geometry() {
         .unwrap();
     let bar_pos = tile_pos + tile.titlebar_loc();
     let window_width = tile.window_size().w;
+    let tile_size = tile.tile_size();
     let id = tile.window().id().clone();
+
+    assert_eq!(
+        workspace.floating_resize_edges_under(tile_pos + Point::from((10., 10.)), 6.),
+        None
+    );
+    let edges = workspace
+        .floating_resize_edges_under(tile_pos + Point::from((2., 2.)), 6.)
+        .unwrap();
+    assert!(edges.contains(ResizeEdge::LEFT));
+    assert!(edges.contains(ResizeEdge::TOP));
+    let edges = workspace
+        .floating_resize_edges_under(tile_pos + tile_size.to_point() - Point::from((2., 2.)), 6.)
+        .unwrap();
+    assert!(edges.contains(ResizeEdge::RIGHT));
+    assert!(edges.contains(ResizeEdge::BOTTOM));
 
     assert!(workspace.update_titlebar_hover(bar_pos + Point::from((10., 10.))));
     assert!(workspace
@@ -3874,6 +4079,49 @@ fn interactive_resize_to_negative() {
         },
     ];
     check_ops(ops);
+}
+
+#[test]
+fn floating_left_edge_resize_changes_window_width() {
+    let ops = [
+        Op::AddOutput(1),
+        Op::AddWindow {
+            params: TestWindowParams {
+                is_floating: true,
+                ..TestWindowParams::new(1)
+            },
+        },
+    ];
+
+    let mut layout = check_ops(ops);
+    let workspace = layout
+        .workspaces()
+        .find(|(_, _, workspace)| workspace.name().is_none())
+        .map(|(_, _, workspace)| workspace)
+        .unwrap();
+    let tile = workspace.floating().tiles().next().unwrap();
+    let original_width = tile
+        .window()
+        .expected_size()
+        .unwrap_or_else(|| tile.window().size())
+        .w;
+
+    assert!(layout.interactive_resize_begin(1, ResizeEdge::LEFT));
+    layout.interactive_resize_update(&1, Point::from((-100., 0.)));
+
+    let workspace = layout
+        .workspaces()
+        .find(|(_, _, workspace)| workspace.name().is_none())
+        .map(|(_, _, workspace)| workspace)
+        .unwrap();
+    let tile = workspace.floating().tiles().next().unwrap();
+    let new_width = tile
+        .window()
+        .expected_size()
+        .unwrap_or_else(|| tile.window().size())
+        .w;
+
+    assert!((f64::from(new_width - original_width) - 100.).abs() < 1.);
 }
 
 #[test]

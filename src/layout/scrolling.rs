@@ -4486,6 +4486,10 @@ impl<W: LayoutElement> Column<W> {
             .position(|win| win.id() == window)
     }
 
+    pub fn window_id_at(&self, idx: usize) -> Option<&W::Id> {
+        self.tiles.get(idx).map(|tile| tile.window().id())
+    }
+
     fn activate_idx(&mut self, idx: usize) -> bool {
         if self.active_tile_idx == idx {
             return false;

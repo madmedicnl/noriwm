@@ -150,10 +150,19 @@ workspace "code" {
 }
 ```
 
-New normal windows open in the stack. The master column uses 58% of the view
-and the stack uses 40%, leaving room for gaps. Closing the master promotes the
-first stack window. Only normal tiled windows participate; dialogs and windows
-that request floating stay in the floating layer.
+New normal windows open in the stack, but the focused window is moved into the
+master slot. Focusing a stack window (by keyboard, click or focus-follows-mouse)
+swaps it with the current master. The master column uses 58% of the view and the
+stack uses 40%, leaving room for gaps. Closing the master promotes the first
+stack window. Only normal tiled windows participate; dialogs and windows that
+request floating stay in the floating layer.
+
+For keyboard ordering, `move-window-down` sends the focused master to the top
+of the stack and keeps focus on it. Repeated presses move it further down;
+`move-window-up` moves it back, and pressing up at the top of the stack promotes
+it to master again. Focusing another window or clicking it resumes automatic
+master promotion. Your existing `move-window-up`/`move-window-down` bindings
+work for this, so no separate master-stack bindings are needed.
 
 Bind `toggle-workspace-master-stack` to switch between master-stack and
 scrolling at runtime:

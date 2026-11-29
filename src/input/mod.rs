@@ -3536,9 +3536,45 @@ impl State {
 
                 // Check if we need to start an interactive move.
                 if button == Some(MouseButton::Left) && !pointer.is_grabbed() {
-                    if is_overview_open || mod_down {
-                        let location = pointer.current_location();
+                    let location = pointer.current_location();
 
+                    // Floating windows can be resized by dragging their outer edge without a
+                    // modifier. Only the narrow edge band is taken over, so normal clicks in the
+                    // client area still reach the window.
+                    if !is_overview_open && !mod_down {
+                        if let Some((output, pos_within_output)) = self.niri.output_under(location)
+                        {
+                            if let Some(edges) = self.niri.layout.floating_resize_edges_under(
+                                output,
+                                pos_within_output,
+                                6.,
+                            ) {
+                                self.niri.layout.activate_window(&window);
+                                if self
+                                    .niri
+                                    .layout
+                                    .interactive_resize_begin(window.clone(), edges)
+                                {
+                                    let start_data = PointerGrabStartData {
+                                        focus: None,
+                                        button: button_code,
+                                        location,
+                                    };
+                                    let start_data = AnyStartData::Pointer(start_data);
+                                    let grab = ResizeGrab::new(start_data, window.clone());
+                                    pointer.set_grab(self, grab, serial, Focus::Clear);
+                                    self.niri.cursor_manager.set_cursor_image(
+                                        CursorImageStatus::Named(edges.cursor_icon()),
+                                    );
+                                    self.niri.queue_redraw_all();
+                                    self.niri.suppressed_buttons.insert(button_code);
+                                    return;
+                                }
+                            }
+                        }
+                    }
+
+                    if is_overview_open || mod_down {
                         if !is_overview_open {
                             self.niri.layout.activate_window(&window);
                         }

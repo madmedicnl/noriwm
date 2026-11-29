@@ -320,6 +320,43 @@ impl<W: LayoutElement> FloatingSpace<W> {
         })
     }
 
+    /// Returns the resize edges for the floating window at `pos`, but only within
+    /// `threshold` logical pixels of its outer edge. Unlike the modifier-driven resize,
+    /// this is safe to use for plain left-click drags without stealing normal clicks.
+    pub fn resize_edges_under(
+        &self,
+        pos: Point<f64, Logical>,
+        threshold: f64,
+    ) -> Option<ResizeEdge> {
+        self.tiles_with_render_positions()
+            .find_map(|(tile, tile_pos)| {
+                let size = tile.tile_size().to_f64();
+                let pos_within_tile = pos - tile_pos;
+
+                if pos_within_tile.x < 0.
+                    || pos_within_tile.y < 0.
+                    || pos_within_tile.x >= size.w
+                    || pos_within_tile.y >= size.h
+                {
+                    return None;
+                }
+
+                let mut edges = ResizeEdge::empty();
+                if pos_within_tile.x <= threshold {
+                    edges |= ResizeEdge::LEFT;
+                } else if pos_within_tile.x >= size.w - threshold {
+                    edges |= ResizeEdge::RIGHT;
+                }
+                if pos_within_tile.y <= threshold {
+                    edges |= ResizeEdge::TOP;
+                } else if pos_within_tile.y >= size.h - threshold {
+                    edges |= ResizeEdge::BOTTOM;
+                }
+
+                (!edges.is_empty()).then_some(edges)
+            })
+    }
+
     pub fn tiles_with_render_positions_mut(
         &mut self,
         round: bool,
@@ -1116,13 +1153,10 @@ impl<W: LayoutElement> FloatingSpace<W> {
             return false;
         }
 
-        let tile = self
-            .tiles
-            .iter_mut()
-            .find(|tile| tile.window().id() == &window)
-            .unwrap();
-
-        let original_window_size = tile.window_size();
+        let Some(idx) = self.idx_of(&window) else {
+            return false;
+        };
+        let original_window_size = self.tiles[idx].window_size();
 
         let resize = InteractiveResize {
             window,

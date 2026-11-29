@@ -2507,6 +2507,16 @@ impl<W: LayoutElement> Layout<W> {
         mon.resize_edges_under(pos_within_output)
     }
 
+    pub fn floating_resize_edges_under(
+        &self,
+        output: &Output,
+        pos_within_output: Point<f64, Logical>,
+        threshold: f64,
+    ) -> Option<ResizeEdge> {
+        let mon = self.monitor_for_output(output)?;
+        mon.floating_resize_edges_under(pos_within_output, threshold)
+    }
+
     pub fn workspace_under(
         &self,
         extended_bounds: bool,

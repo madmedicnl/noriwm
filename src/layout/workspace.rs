@@ -114,6 +114,10 @@ pub struct Workspace<W: LayoutElement> {
     /// How new windows are placed on this workspace.
     layout_mode: WorkspaceLayoutMode,
 
+    /// While keyboard-arranging master-stack windows, the window that was moved out of the master
+    /// slot and should be allowed to stay in the stack until focus changes.
+    master_stack_ordering: Option<W::Id>,
+
     /// Unique ID of this workspace.
     id: WorkspaceId,
 }
@@ -285,6 +289,7 @@ impl<W: LayoutElement> Workspace<W> {
             name: config.map(|c| c.name.0),
             layout_config,
             layout_mode,
+            master_stack_ordering: None,
             id: WorkspaceId::next(),
         }
     }
@@ -353,6 +358,7 @@ impl<W: LayoutElement> Workspace<W> {
             name: config.map(|c| c.name.0),
             layout_config,
             layout_mode,
+            master_stack_ordering: None,
             id: WorkspaceId::next(),
         }
     }
@@ -394,7 +400,54 @@ impl<W: LayoutElement> Workspace<W> {
         self.scrolling.are_transitions_ongoing() || self.floating.are_transitions_ongoing()
     }
 
+    fn follow_master_stack_focus(&mut self) {
+        if self.layout_mode != WorkspaceLayoutMode::MasterStack || self.floating_is_active.get() {
+            return;
+        }
+        let Some(active) = self
+            .scrolling
+            .active_window()
+            .map(|window| window.id().clone())
+        else {
+            return;
+        };
+
+        // Moving a window down out of the master slot through the keyboard is an explicit
+        // ordering operation. Keep it in the stack while it remains focused, so repeated
+        // move-window-up/down presses can place it, and only resume auto-promotion when focus
+        // moves elsewhere or the window is brought back to master.
+        if let Some(ordering) = self.master_stack_ordering.clone() {
+            if ordering == active {
+                let in_stack = self
+                    .scrolling
+                    .columns()
+                    .position(|column| column.contains(&ordering))
+                    .is_some_and(|idx| idx > 0);
+                if in_stack {
+                    return;
+                }
+            }
+            self.master_stack_ordering = None;
+        }
+        if self.scrolling.columns().count() > 2 {
+            self.arrange_master_stack();
+        }
+        let column_idx = self
+            .scrolling
+            .columns()
+            .position(|column| column.contains(&active));
+        if column_idx.is_some_and(|idx| idx > 0) {
+            self.scrolling.activate_window(&active);
+            self.scrolling
+                .swap_window_in_direction(ScrollDirection::Left, true);
+            self.configure_master_stack_widths();
+        }
+    }
+
     pub fn update_render_elements(&mut self, is_active: bool, layer: RenderLayer) {
+        if is_active && layer.is_normal() {
+            self.follow_master_stack_focus();
+        }
         self.scrolling
             .update_render_elements(is_active && !self.floating_is_active.get(), layer);
 
@@ -1152,6 +1205,8 @@ impl<W: LayoutElement> Workspace<W> {
         if self.floating_is_active.get() {
             self.floating.move_down();
             true
+        } else if self.move_master_stack_window(focus, false) {
+            true
         } else {
             self.scrolling.move_down(focus)
         }
@@ -1161,9 +1216,87 @@ impl<W: LayoutElement> Workspace<W> {
         if self.floating_is_active.get() {
             self.floating.move_up();
             true
+        } else if self.move_master_stack_window(focus, true) {
+            true
         } else {
             self.scrolling.move_up(focus)
         }
+    }
+
+    /// Keyboard ordering for master-stack: move the active window through the master and stack
+    /// slots. The active window may temporarily stay in the stack so it can be moved repeatedly;
+    /// focusing another window resumes the usual automatic master promotion.
+    fn move_master_stack_window(&mut self, focus: bool, up: bool) -> bool {
+        if self.layout_mode != WorkspaceLayoutMode::MasterStack || self.floating_is_active.get() {
+            return false;
+        }
+
+        let Some(active) = self
+            .scrolling
+            .active_window()
+            .map(|window| window.id().clone())
+        else {
+            return false;
+        };
+        let Some((column_idx, tile_idx)) =
+            self.scrolling
+                .columns()
+                .enumerate()
+                .find_map(|(column_idx, column)| {
+                    column
+                        .position(&active)
+                        .map(|tile_idx| (column_idx, tile_idx))
+                })
+        else {
+            return false;
+        };
+
+        if column_idx == 0 {
+            // The master slot is already at the top. Moving down swaps it with the first stack
+            // window, keeping focus on the moved window so it can continue down the stack.
+            if up || self.scrolling.columns().count() < 2 {
+                return false;
+            }
+
+            let Some(target) = self
+                .scrolling
+                .columns()
+                .nth(1)
+                .and_then(|column| column.window_id_at(0))
+                .cloned()
+            else {
+                return false;
+            };
+
+            self.scrolling.activate_window(&target);
+            self.scrolling
+                .swap_window_in_direction(ScrollDirection::Left, true);
+            self.scrolling.activate_window(&active);
+            self.master_stack_ordering = Some(active);
+            self.configure_master_stack_widths();
+            return true;
+        }
+
+        // At the top of the stack, moving up promotes the window back to master.
+        if up && tile_idx == 0 {
+            self.scrolling.activate_window(&active);
+            self.scrolling
+                .swap_window_in_direction(ScrollDirection::Left, true);
+            self.master_stack_ordering = None;
+            self.configure_master_stack_widths();
+            return true;
+        }
+
+        let moved = if up {
+            self.scrolling.move_up(focus)
+        } else {
+            self.scrolling.move_down(focus)
+        };
+        if moved {
+            self.master_stack_ordering = focus.then_some(active);
+            self.configure_master_stack_widths();
+        }
+        moved
     }
 
     pub fn consume_or_expel_window_left(&mut self, window: Option<&W::Id>) {
@@ -1852,6 +1985,17 @@ impl<W: LayoutElement> Workspace<W> {
         self.scrolling.window_under(pos)
     }
 
+    pub fn floating_resize_edges_under(
+        &self,
+        pos: Point<f64, Logical>,
+        threshold: f64,
+    ) -> Option<ResizeEdge> {
+        if !self.is_floating_visible() {
+            return None;
+        }
+        self.floating.resize_edges_under(pos, threshold)
+    }
+
     pub fn resize_edges_under(&self, pos: Point<f64, Logical>) -> Option<ResizeEdge> {
         self.tiles_with_render_positions()
             .find_map(|(tile, tile_pos, visible)| {
@@ -1895,6 +2039,9 @@ impl<W: LayoutElement> Workspace<W> {
     }
 
     pub fn refresh(&mut self, is_active: bool, is_focused: bool) {
+        if !is_focused {
+            self.master_stack_ordering = None;
+        }
         self.scrolling
             .refresh(is_active && !self.floating_is_active.get(), is_focused);
         self.floating
@@ -1914,6 +2061,7 @@ impl<W: LayoutElement> Workspace<W> {
     }
 
     pub fn activate_window(&mut self, window: &W::Id) -> bool {
+        self.master_stack_ordering = None;
         if self.floating.activate_window(window) {
             self.floating_is_active = FloatingActive::Yes;
             true
@@ -1926,7 +2074,10 @@ impl<W: LayoutElement> Workspace<W> {
     }
 
     pub fn activate_window_without_raising(&mut self, window: &W::Id) -> bool {
-        if self.floating.activate_window_without_raising(window) {
+        self.master_stack_ordering = None;
+        // Focus-follows-mouse still raises floating windows. Floating windows can overlap
+        // arbitrarily, so the newly focused one must be on top to be usable without a click.
+        if self.floating.activate_window(window) {
             self.floating_is_active = FloatingActive::Yes;
             true
         } else if self.scrolling.activate_window(window) {
@@ -2249,6 +2400,7 @@ impl<W: LayoutElement> Workspace<W> {
             return;
         }
         self.layout_mode = layout_mode;
+        self.master_stack_ordering = None;
         self.scrolling
             .set_force_view_start(layout_mode == WorkspaceLayoutMode::MasterStack);
         if layout_mode != WorkspaceLayoutMode::Floating {
@@ -2359,6 +2511,7 @@ impl<W: LayoutElement> Workspace<W> {
         anim: Option<niri_config::Animation>,
     ) {
         let activate = activate.map_smart(|| !self.is_active_pending_fullscreen());
+        self.master_stack_ordering = None;
         self.rebalance_master_stack();
 
         match self.scrolling.columns().count() {

@@ -20,8 +20,14 @@ git fetch upstream --tags
 echo "Rebasing $BRANCH onto $(git rev-parse --short upstream/main)"
 git rebase upstream/main
 
-echo "Formatting check"
-cargo fmt --all -- --check
+# Upstream formatting uses nightly rustfmt options. Stable rustfmt reports
+# spurious import-order differences, so only enforce this when nightly is present.
+if command -v rustup >/dev/null 2>&1 && rustup toolchain list 2>/dev/null | grep -q '^nightly'; then
+    echo "Formatting check (nightly rustfmt)"
+    cargo +nightly fmt --all -- --check
+else
+    echo "Skipping rustfmt check: nightly toolchain/rustfmt not installed"
+fi
 
 echo "Config tests"
 cargo test -p niri-config

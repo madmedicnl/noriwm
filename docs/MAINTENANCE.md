@@ -43,7 +43,7 @@ A manual run looks like:
 git switch main
 git fetch upstream --tags
 git rebase upstream/main
-cargo fmt --all -- --check
+cargo +nightly fmt --all -- --check   # upstream uses nightly rustfmt
 cargo test -p niri-config
 cargo test -p niri --lib
 cargo build --release -p niri
@@ -96,7 +96,7 @@ it to configuration.
 ## Release checklist
 
 1. Rebase onto `upstream/main` or the desired niri release tag.
-2. Run `cargo fmt --all -- --check`.
+2. Run `cargo +nightly fmt --all -- --check`.
 3. Run `cargo test -p niri-config`.
 4. Run `cargo test -p niri --lib`.
 5. Build `cargo build --release -p niri`.

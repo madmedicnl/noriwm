@@ -1,0 +1,24 @@
+// noriwm profile; copy to ~/.config/niri/noriwm.kdl and adjust the include.
+include "./config.kdl"
+
+layout {
+    master-stack {
+        max-stack-windows 3
+        auto-promote true
+    }
+
+    titlebar {
+        height 22
+        background-color "#303d3add"
+        text-color "#fffff0"
+        border-color "#faca30"
+        close-color "#861a22"
+        close-symbol-color "#fffff0"
+    }
+}
+
+binds {
+    Mod+Shift+F { toggle-workspace-floating; }
+    Mod+Shift+M { toggle-workspace-master-stack; }
+    Mod+Shift+N { restore-minimized; }
+}

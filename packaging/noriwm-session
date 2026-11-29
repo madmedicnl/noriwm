@@ -1,0 +1,18 @@
+#!/bin/sh
+# Start a noriwm session. NORIWM_CONFIG can point at a different profile.
+CONFIG="${NORIWM_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/niri/noriwm.kdl}"
+
+# Prefer the system dbus tools; a login PATH may contain a broken alternative.
+PATH=/usr/bin:/bin:$PATH
+export PATH
+
+# Use the systemd user bus when available, so the keyring and other user
+# services are visible to the panel and applications.
+if [ -n "${XDG_RUNTIME_DIR:-}" ] && [ -S "$XDG_RUNTIME_DIR/bus" ]; then
+    DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
+    export DBUS_SESSION_BUS_ADDRESS
+    exec noriwm --session --config "$CONFIG"
+fi
+
+# Fallback for systems without a systemd user bus.
+exec /usr/bin/dbus-run-session -- noriwm --session --config "$CONFIG"

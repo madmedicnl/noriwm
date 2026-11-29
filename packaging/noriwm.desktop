@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=noriwm
+Comment=A niri fork with floating and master-stack workspace modes
+Exec=noriwm-session
+Type=Application
+DesktopNames=niri

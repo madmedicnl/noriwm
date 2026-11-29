@@ -1,0 +1,48 @@
+# Maintainer: Roy Schuurmans <royschuurmans@gmail.com>
+pkgname=noriwm-git
+pkgver=r13.8e4e961
+pkgrel=1
+pkgdesc="A niri fork with optional floating/master-stack workspaces and a floating titlebar"
+arch=('x86_64')
+url="https://github.com/madmedicnl/noriwm"
+license=('GPL-3.0-or-later')
+depends=(
+    cairo
+    glib2
+    glibc
+    libdisplay-info
+    libgcc
+    libinput
+    libpipewire
+    libxkbcommon
+    mesa
+    pango
+    pixman
+    seatd
+    systemd-libs
+    xdg-desktop-portal-impl
+)
+makedepends=('cargo' 'git')
+provides=('noriwm')
+conflicts=('noriwm')
+source=("$pkgname::git+$url.git")
+sha256sums=('SKIP')
+
+pkgver() {
+    cd "$pkgname"
+    printf 'r%s.%s' "$(git rev-list --count HEAD)" "$(git rev-parse --short HEAD)"
+}
+
+build() {
+    cd "$pkgname"
+    cargo build --release --locked -p niri
+}
+
+package() {
+    cd "$pkgname"
+    install -Dm755 target/release/niri "$pkgdir/usr/bin/noriwm"
+    install -Dm755 packaging/noriwm-session "$pkgdir/usr/bin/noriwm-session"
+    install -Dm644 packaging/noriwm.desktop "$pkgdir/usr/share/wayland-sessions/noriwm.desktop"
+    install -Dm644 packaging/noriwm.kdl "$pkgdir/usr/share/noriwm/noriwm.kdl"
+    install -Dm644 LICENSE "$pkgdir/usr/share/licenses/noriwm/LICENSE"
+}

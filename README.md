@@ -1,142 +1,224 @@
-<h1 align="center"><img alt="niri" src="https://github.com/user-attachments/assets/07d05cd0-d5dc-4a28-9a35-51bae8f119a0"></h1>
-<p align="center">A scrollable-tiling Wayland compositor.</p>
-<p align="center">
-    <a href="https://matrix.to/#/#niri:matrix.org"><img alt="Matrix" src="https://img.shields.io/badge/matrix-%23niri-blue?logo=matrix"></a>
-    <a href="https://github.com/niri-wm/niri/blob/main/LICENSE"><img alt="GitHub License" src="https://img.shields.io/github/license/niri-wm/niri"></a>
-    <a href="https://github.com/niri-wm/niri/releases"><img alt="GitHub Release" src="https://img.shields.io/github/v/release/niri-wm/niri?logo=github"></a>
-</p>
+# noriwm
 
-<p align="center">
-    <a href="https://niri-wm.github.io/niri/Getting-Started.html">Getting Started</a> | <a href="https://niri-wm.github.io/niri/Configuration%3A-Introduction.html">Configuration</a> | <a href="https://github.com/niri-wm/niri/discussions/325">Setup&nbsp;Showcase</a>
-</p>
+**A niri fork with optional floating and master-stack workspaces, keyboard stack ordering, and an opt-in floating titlebar.**
 
-<img width="1280" height="720" alt="niri with a few windows open" src="https://github.com/user-attachments/assets/dea5909e-1859-4aaa-9d88-d37f9663e00b" />
+> **Status:** experimental personal fork. It is not upstream niri and is not a plugin.
+> The default niri behavior stays the same unless you opt in.
 
-## About
-
-Windows are arranged in columns on an infinite strip going to the right.
-Opening a new window never causes existing windows to resize.
-
-Every monitor has its own separate window strip.
-Windows can never "overflow" onto an adjacent monitor.
-
-Workspaces are dynamic and arranged vertically.
-Every monitor has an independent set of workspaces, and there's always one empty workspace present all the way down.
-
-The workspace arrangement is preserved across disconnecting and connecting monitors where it makes sense.
-When a monitor disconnects, its workspaces will move to another monitor, but upon reconnection they will move back to the original monitor.
+noriwm keeps niri's scrollable-tiling model, but adds a few opt-in workspace modes
+for people who occasionally want a more classic floating or master/stack setup.
+Stock niri and an existing niri config remain usable; noriwm is installed as a
+separate binary and session.
 
 ## Features
 
-- Built from the ground up for scrollable tiling
-- [Dynamic workspaces](https://niri-wm.github.io/niri/Workspaces.html) like in GNOME
-- An [Overview](https://github.com/user-attachments/assets/379a5d1f-acdb-4c11-b36c-e85fd91f0995) that zooms out workspaces and windows
-- Built-in screenshot UI
-- Monitor and window screencasting through xdg-desktop-portal-gnome
-    - You can [block out](https://niri-wm.github.io/niri/Configuration%3A-Window-Rules.html#block-out-from) sensitive windows from screencasts
-    - [Dynamic cast target](https://niri-wm.github.io/niri/Screencasting.html#dynamic-screencast-target) that can change what it shows on the go
-- [Touchpad](https://github.com/niri-wm/niri/assets/1794388/946a910e-9bec-4cd1-a923-4a9421707515) and [mouse](https://github.com/niri-wm/niri/assets/1794388/8464e65d-4bf2-44fa-8c8e-5883355bd000) gestures
-- Group windows into [tabs](https://niri-wm.github.io/niri/Tabs.html)
-- Configurable layout: gaps, borders, struts, window sizes
-- [Gradient borders](https://niri-wm.github.io/niri/Configuration%3A-Layout.html#gradients) with Oklab and Oklch support
-- [Background blur](https://niri-wm.github.io/niri/Window-Effects.html) for windows and layer-shell surfaces
-- [Animations](https://github.com/niri-wm/niri/assets/1794388/ce178da2-af9e-4c51-876f-8709c241d95e) with support for [custom shaders](https://github.com/niri-wm/niri/assets/1794388/27a238d6-0a22-4692-b794-30dc7a626fad)
-- Live-reloading config
-- Works with [screen readers](https://niri-wm.github.io/niri/Accessibility.html)
+- **Named-workspace layout modes:** `scrolling`, `floating`, and `master-stack`.
+- **Floating workspaces:** new normal windows open floating, without changing
+  existing windows.
+- **Master/stack workspaces:** one master column plus one stack column, with
+  keyboard ordering and a configurable stack limit.
+- **Overflow columns:** when the stack is full, new windows open in a column to
+  the right instead of making the stack taller.
+- **Opt-in floating titlebar:** title, minimize, maximize, close, drag, and
+  double-click roll-up for floating windows only.
+- **Floating quality of life:** focus-follows-mouse raises floating windows;
+  drag an outer edge/corner to resize; maximized floating windows stay inside
+  the working area.
+- **Themeable titlebar:** colors and height come from the niri layout config and
+  follow the window's `geometry-corner-radius`.
+- **Stock-compatible defaults:** titlebar height `0`, workspace mode
+  `scrolling`, and no new default keybindings.
 
-## Video Demo
+## Screenshots
 
-https://github.com/niri-wm/niri/assets/1794388/bce834b0-f205-434e-a027-b373495f9729
+![Floating window titlebar](docs/rfc/images/floating-titlebar.png)
 
-Also check out these videos that showcase a lot of the niri functionality:
+*Floating Nemo window with the opt-in thin titlebar.*
 
-- [Niri Is My New Favorite Wayland Compositor](https://www.youtube.com/watch?v=DeYx2exm04M) by Brodie Robertson
-- [How Is niri This Good? Live Demo + Config](https://www.youtube.com/watch?v=7XmD5UyyhZQ) by Nick Janetakis
+![Master-stack workspace](docs/rfc/images/master-stack.png)
 
-## Status
+*Master-stack workspace: one master on the left and three stack windows on the
+right.*
 
-Niri is stable for day-to-day use and does most things expected of a Wayland compositor.
-Many people are daily-driving niri, and are happy to help in our [Matrix channel].
+## Configuration
 
-Give it a try!
-Follow the instructions on the [Getting Started](https://niri-wm.github.io/niri/Getting-Started.html) page.
-Grab a desktop shell like [Dux Modular Shell] or [Noctalia] (or build a more traditional setup): niri by itself is not a complete desktop environment.
-Also check out [awesome-niri], a list of niri-related links and projects.
+Point noriwm at a profile that includes your normal niri config:
 
-Here are some points you may have questions about:
+```kdl
+include "./config.kdl"
 
-- **Multi-monitor**: yes, a core part of the design from the very start. Mixed DPI works.
-- **Fractional scaling**: yes, plus all niri UI stays pixel-perfect.
-- **NVIDIA**: seems to work fine.
-- **Floating windows**: yes, starting from niri 25.01.
-- **Input devices**: niri supports tablets, touchpads, and touchscreens.
-You can map the tablet to a specific monitor, or use [OpenTabletDriver].
-We have touchpad gestures, but no touchscreen gestures yet.
-- **Wlr protocols**: yes, we have most of the important ones like layer-shell, gamma-control, screencopy.
-You can check on [wayland.app](https://wayland.app) at the bottom of each protocol's page.
-- **Performance**: while I run niri on beefy machines, I try to stay conscious of performance.
-I've seen someone use it fine on an Eee PC 900 from 2008, of all things.
-- **Xwayland**: [integrated](https://niri-wm.github.io/niri/Xwayland.html#using-xwayland-satellite) via xwayland-satellite starting from niri 25.08.
+layout {
+    master-stack {
+        max-stack-windows 3
+        auto-promote false
+    }
 
-## Media
+    titlebar {
+        height 22
+        background-color "#303d3add"
+        text-color "#fffff0"
+        border-color "#faca30"
+        close-color "#861a22"
+        close-symbol-color "#fffff0"
+    }
+}
 
-[niri: Making a Wayland compositor in Rust](https://youtu.be/Kmz8ODolnDg?list=PLRdS-n5seLRqrmWDQY4KDqtRMfIwU0U3T) · *December 2024*
+binds {
+    Mod+Shift+F { toggle-workspace-floating; }
+    Mod+Shift+M { toggle-workspace-master-stack; }
+    Mod+Shift+N { restore-minimized; }
+}
+```
 
-My talk from the 2024 Moscow RustCon about niri, and how I do randomized property testing and profiling, and measure input latency.
-The talk is in Russian, but I prepared full English subtitles that you can find in YouTube's subtitle language selector.
+Named workspaces choose a mode:
 
-[An interview with Ivan, the developer behind Niri](https://www.trommelspeicher.de/podcast/special_the_developer_behind_niri) · *June 2025*
+```kdl
+workspace "float" {
+    layout-mode "floating"
+}
 
-An interview by a German tech podcast Das Triumvirat (in English).
-We talk about niri development and history, and my experience building and maintaining niri.
+workspace "code" {
+    layout-mode "master-stack"
+}
+```
 
-[A tour of the niri scrolling-tiling Wayland compositor](https://lwn.net/Articles/1025866/) · *July 2025*
+### Master-stack options
 
-An LWN article with a nice overview and introduction to niri.
+```kdl
+layout {
+    master-stack {
+        # Maximum number of windows in the stack column. Default: 3.
+        max-stack-windows 3
 
-[How to test a Wayland compositor?](https://youtu.be/w44fYK5z418?list=PLK4NE4dSsLlw) · *October 2026*
+        # Automatically swap a focused stack window with master.
+        auto-promote true
+    }
+}
+```
 
-My talk about some testing techniques used in niri: property-based tests, snapshot tests, client-server tests.
-The first half overlaps with my RustCon talk, the second half is new.
-The talk is in Russian, but I prepared full English subtitles that you can find in YouTube's subtitle language selector.
+With `auto-promote false`, focusing a stack window does not change the master.
+`move-window-up` / `move-window-down` still order the stack explicitly.
 
-## Contributing
+### Keybindings
 
-If you'd like to help with niri, there are plenty of both coding- and non-coding-related ways to do so.
-See [CONTRIBUTING.md](https://github.com/niri-wm/niri/blob/main/CONTRIBUTING.md) for an overview.
+No new bindings are installed by default. Suggested additions:
 
-## Inspiration
+```kdl
+binds {
+    Mod+Shift+F { toggle-workspace-floating; }
+    Mod+Shift+M { toggle-workspace-master-stack; }
+    Mod+Shift+N { restore-minimized; }
+}
+```
 
-Niri is heavily inspired by [PaperWM] which implements scrollable tiling on top of GNOME Shell.
+For stack ordering, reuse the normal window movement bindings:
 
-One of the reasons that prompted me to try writing my own compositor is being able to properly separate the monitors.
-Being a GNOME Shell extension, PaperWM has to work against Shell's global window coordinate space to prevent windows from overflowing.
+```kdl
+binds {
+    Mod+Ctrl+Down { move-window-down; }
+    Mod+Ctrl+Up   { move-window-up; }
+}
+```
 
-## Tile Scrollably Elsewhere
+## Installation
 
-Here are some other projects which implement a similar workflow:
+### From source
 
-- [PaperWM]: scrollable tiling on top of GNOME Shell.
-- [karousel]: scrollable tiling on top of KDE.
-- [scroll](https://github.com/dawsers/scroll) and [papersway]: scrollable tiling on top of sway/i3.
-- Hyprland has a built-in [scrolling layout](https://wiki.hypr.land/Configuring/Layouts/Scrolling-Layout/).
-- [Paneru] and [PaperWM.spoon]: scrollable tiling on top of macOS.
+Build niri/noriwm with Cargo:
 
-## Contact
+```sh
+cargo build --release -p niri
+```
 
-Our main communication channel is a Matrix chat, feel free to join and ask a question: https://matrix.to/#/#niri:matrix.org
+Install the binary under a separate name so stock niri remains available:
 
-We also have a community Discord server: https://discord.gg/vT8Sfjy7sx
+```sh
+install -Dm755 target/release/niri ~/.local/bin/noriwm
+```
 
-[PaperWM]: https://github.com/paperwm/PaperWM
-[waybar]: https://github.com/Alexays/Waybar
-[fuzzel]: https://codeberg.org/dnkl/fuzzel
-[awesome-niri]: https://github.com/niri-wm/awesome-niri
-[karousel]: https://github.com/peterfajdiga/karousel
-[papersway]: https://spwhitton.name/tech/code/papersway/
-[Paneru]: https://github.com/karinushka/paneru
-[PaperWM.spoon]: https://github.com/mogenson/PaperWM.spoon
-[Matrix channel]: https://matrix.to/#/#niri:matrix.org
-[OpenTabletDriver]: https://opentabletdriver.net/
-[Dux Modular Shell]: https://duxlabs.dev/
-[Noctalia]: https://noctalia.dev/
+If you want a session entry, install the wrapper and desktop file (adjust the
+prefix if needed):
+
+```sh
+install -Dm755 packaging/noriwm-session ~/.local/bin/noriwm-session
+sudo install -Dm644 packaging/noriwm.desktop /usr/share/wayland-sessions/noriwm.desktop
+```
+
+Create `~/.config/niri/noriwm.kdl` from the example above and make sure your
+normal niri config is at `~/.config/niri/config.kdl`.
+
+Start it directly:
+
+```sh
+noriwm --session --config ~/.config/niri/noriwm.kdl
+```
+
+or select **noriwm** at the login screen.
+
+### Arch / CachyOS
+
+A draft AUR `PKGBUILD` is in `packaging/aur/PKGBUILD`. Until it is published,
+the source build above works; do not replace `/usr/bin/niri`, install noriwm as
+a separate binary.
+
+## Why a fork instead of a plugin?
+
+niri does not expose hooks for alternative layouts, server-side decorations, or
+input behavior. Tools such as [miri](https://github.com/MintyDoggo/miri) can
+approximate master/stack through niri IPC and keybinding overrides, but they
+cannot add a native titlebar, change focus-follows-mouse raising, or implement
+floating resize behavior. noriwm changes the compositor itself, so it ships as a
+separate binary/session.
+
+## Relationship to niri
+
+noriwm is based on [niri](https://github.com/niri-wm/niri) and follows its
+configuration syntax and scrollable-tiling foundation. It is not affiliated with
+the niri maintainers.
+
+The following keys/actions are noriwm-specific and require this build:
+
+- named-workspace `layout-mode "floating" | "master-stack"`
+- `layout.master-stack { ... }`
+- `layout.titlebar { ... }`
+- `toggle-workspace-floating`
+- `toggle-workspace-master-stack`
+- `restore-minimized`
+
+A stock niri binary will reject a config that uses them.
+
+## Development
+
+The upstream project is at [niri-wm/niri](https://github.com/niri-wm/niri). The
+fork-specific implementation lives in the layout, input, and config crates.
+
+Useful checks:
+
+```sh
+cargo fmt --all -- --check
+cargo test -p niri --lib
+cargo test -p niri-config
+```
+
+The implementation includes virtual-pointer tests for floating edge resize,
+titlebar corner resize, and double-click roll-up.
+
+## Ideas / known limitations
+
+- Auto-promotion is currently on/off rather than delayed. A configurable delay
+  would be a good follow-up.
+- The master/stack split uses fixed 58% / 42% proportions; per-workspace width
+  overrides are not exposed yet.
+- Overflow columns require normal niri horizontal scrolling to reach.
+- The titlebar is intentionally limited to floating normal windows; tiled and
+  master-stack windows keep client-side decorations.
+- Rebase regularly on new niri releases; this fork is experimental.
+
+## License
+
+noriwm follows niri's license. See [LICENSE](LICENSE).
+
+## Credits
+
+- [niri](https://github.com/niri-wm/niri) — the compositor this fork is based on.
+- The niri community for configuration docs, testing, and feedback.

@@ -822,8 +822,12 @@ impl<W: LayoutElement> ScrollingSpace<W> {
             return;
         }
 
+        // Normally the target is the current view position. While master-stack
+        // pins the view to the start, that would keep an overflow column off
+        // screen; aim at the overflow column itself instead.
+        let target_x = (self.force_view_start && idx >= 2).then(|| self.column_x(idx));
         self.animate_view_offset_to_column_with_config(
-            None,
+            target_x,
             idx,
             Some(self.active_column_idx),
             config,
@@ -2350,13 +2354,30 @@ impl<W: LayoutElement> ScrollingSpace<W> {
     }
 
     /// Reset the horizontal view to the start of the workspace. Master-stack
-    /// keeps both columns inside one view instead of scrolling to the active one.
+    /// keeps the master and stack columns inside one view instead of scrolling
+    /// to the active one — but only while focus is on one of those two columns.
+    /// An overflow column to the right must stay reachable.
     pub fn snap_view_to_start(&mut self) {
-        self.view_offset = ViewOffset::Static(-self.column_x(self.active_column_idx));
+        if self.columns.is_empty() {
+            self.view_offset = ViewOffset::Static(0.);
+            return;
+        }
+
+        if self.active_column_idx < 2 {
+            self.view_offset = ViewOffset::Static(-self.column_x(0));
+        } else {
+            // Show the overflow column itself; the master/stack start is not the
+            // interesting edge when focus is already to the right of it.
+            self.view_offset = ViewOffset::Static(0.);
+        }
+    }
+
+    fn view_is_pinned_to_start(&self) -> bool {
+        self.force_view_start && self.active_column_idx < 2
     }
 
     pub fn view_pos(&self) -> f64 {
-        if self.force_view_start {
+        if self.view_is_pinned_to_start() {
             self.column_x(0) - self.force_view_start_offset()
         } else {
             self.column_x(self.active_column_idx) + self.view_offset.current()
@@ -2364,7 +2385,7 @@ impl<W: LayoutElement> ScrollingSpace<W> {
     }
 
     pub fn target_view_pos(&self) -> f64 {
-        if self.force_view_start {
+        if self.view_is_pinned_to_start() {
             self.column_x(0) - self.force_view_start_offset()
         } else {
             self.column_x(self.active_column_idx) + self.view_offset.target()

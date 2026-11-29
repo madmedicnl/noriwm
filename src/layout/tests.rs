@@ -3608,6 +3608,68 @@ fn master_stack_caps_the_stack_and_opens_extra_windows_beside_it() {
 }
 
 #[test]
+fn master_stack_overflow_column_stays_reachable() {
+    let options = Options {
+        layout: niri_config::Layout {
+            master_stack: niri_config::MasterStack {
+                max_stack_windows: 2,
+                auto_promote: false,
+            },
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    let ops = [
+        Op::AddOutput(1),
+        Op::AddNamedWorkspace {
+            ws_name: 1,
+            output_names: vec![],
+            layout_config: None,
+        },
+        Op::SetWorkspaceLayoutMode {
+            ws_name: 1,
+            mode: WorkspaceLayoutMode::MasterStack,
+        },
+        Op::AddWindowToNamedWorkspace {
+            params: TestWindowParams::new(1),
+            ws_name: 1,
+        },
+        Op::AddWindowToNamedWorkspace {
+            params: TestWindowParams::new(2),
+            ws_name: 1,
+        },
+        Op::AddWindowToNamedWorkspace {
+            params: TestWindowParams::new(3),
+            ws_name: 1,
+        },
+        Op::AddWindowToNamedWorkspace {
+            params: TestWindowParams::new(4),
+            ws_name: 1,
+        },
+    ];
+
+    let mut layout = check_ops_with_options(options, ops);
+    let workspace = layout
+        .workspaces_mut()
+        .find(|workspace| workspace.name() == Some(&"ws1".to_string()))
+        .unwrap();
+    workspace.update_render_elements(true, RenderLayer::Normal);
+
+    // Start on the master, where both master and stack are pinned into view.
+    workspace.scrolling_mut().focus_column(1);
+    let start = workspace.scrolling().target_view_pos();
+
+    // Column 3 is the first overflow column to the right of master + stack.
+    workspace.scrolling_mut().focus_column(3);
+    let overflow = workspace.scrolling().target_view_pos();
+
+    assert!(
+        overflow > start,
+        "focusing the overflow column must scroll the view right: start={start}, overflow={overflow}"
+    );
+}
+
+#[test]
 fn master_stack_auto_promote_can_be_disabled() {
     let options = Options {
         layout: niri_config::Layout {

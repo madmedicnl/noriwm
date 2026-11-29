@@ -86,7 +86,7 @@ binds {
 
 ![Master-stack workspace](images/master-stack.png)
 
-*Real session: a master/stack workspace with floating utility windows on top (session content blurred).*
+*Master-stack workspace: one master on the left and three stack windows on the right.*
 
 ![Floating window titlebar](images/floating-titlebar.png)
 

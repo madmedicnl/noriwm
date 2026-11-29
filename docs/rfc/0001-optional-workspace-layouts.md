@@ -353,13 +353,14 @@ Do not open one large code PR for the entire branch. A realistic path is:
 
 ![Master-stack workspace](images/master-stack.png)
 
-*Real session: a master/stack workspace with floating utility windows on top (session content blurred for privacy).*
+*Master-stack workspace: one master on the left and three stack windows on the right.*
 
 ![Floating window titlebar](images/floating-titlebar.png)
 
 *Nemo floating over a tiled workspace, with the opt-in thin titlebar and its title, minimize, maximize and close controls.*
 
-The screenshots come from a real noriWM session. The titlebar shot is cropped
-to the floating window; the master-stack shot has its session contents blurred.
-The branch also contains virtual-pointer tests for edge resize and titlebar
-double-click roll-up, which can be turned into a short demo recording.
+The titlebar screenshot comes from a real session and is cropped to the floating
+window. The master-stack screenshot is from a clean nested session so the
+layout is visible without personal desktop content. The branch also contains
+virtual-pointer tests for edge resize and titlebar double-click roll-up, which
+can be turned into a short demo recording.

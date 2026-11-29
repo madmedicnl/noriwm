@@ -1,12 +1,16 @@
 use core::f64;
+use std::cell::RefCell;
 use std::rc::Rc;
 
 use niri_config::utils::MergeWith as _;
 use niri_config::{Color, CornerRadius, GradientInterpolation};
 use niri_ipc::WindowLayout;
+use pangocairo::cairo::{self, ImageSurface};
+use pangocairo::pango::{Alignment, FontDescription};
 use smithay::backend::renderer::element::{Element, Kind};
-use smithay::backend::renderer::gles::GlesRenderer;
-use smithay::utils::{Logical, Point, Rectangle, Scale, Size};
+use smithay::backend::renderer::gles::{GlesRenderer, GlesTexture};
+use smithay::reexports::gbm::Format as Fourcc;
+use smithay::utils::{Logical, Point, Rectangle, Scale, Size, Transform};
 
 use super::focus_ring::{FocusRing, FocusRingRenderElement};
 use super::opening_window::{OpenAnimation, OpeningWindowRenderElement};
@@ -22,17 +26,20 @@ use crate::render_helpers::background_effect::BackgroundEffectElement;
 use crate::render_helpers::border::BorderRenderElement;
 use crate::render_helpers::clipped_surface::{ClippedSurfaceRenderElement, RoundedCornerDamage};
 use crate::render_helpers::damage::ExtraDamage;
+use crate::render_helpers::memory::MemoryBuffer;
 use crate::render_helpers::offscreen::{OffscreenBuffer, OffscreenRenderElement};
 use crate::render_helpers::renderer::NiriRenderer;
 use crate::render_helpers::resize::ResizeRenderElement;
 use crate::render_helpers::shadow::ShadowRenderElement;
 use crate::render_helpers::snapshot::RenderSnapshot;
 use crate::render_helpers::solid_color::{SolidColorBuffer, SolidColorRenderElement};
+use crate::render_helpers::texture::{TextureBuffer, TextureRenderElement};
 use crate::render_helpers::xray::{Xray, XrayPos};
 use crate::render_helpers::{RenderCtx, RenderTarget};
 use crate::utils::transaction::Transaction;
 use crate::utils::{
     baba_is_float_offset, round_logical_in_physical, round_logical_in_physical_max1,
+    to_physical_precise_round,
 };
 
 /// Toplevel window with decorations.
@@ -40,6 +47,12 @@ use crate::utils::{
 pub struct Tile<W: LayoutElement> {
     /// The toplevel window itself.
     window: W,
+
+    floating: bool,
+
+    titlebar_hovered: bool,
+
+    titlebar_texture: RefCell<Option<TitlebarTexture>>,
 
     /// The border around the window.
     border: FocusRing,
@@ -121,6 +134,22 @@ pub struct Tile<W: LayoutElement> {
 }
 
 niri_render_elements! {
+    TitlebarRenderElement => {
+        Texture = crate::render_helpers::primary_gpu_texture::PrimaryGpuTextureRenderElement,
+    }
+}
+
+#[derive(Debug, Clone)]
+struct TitlebarTexture {
+    title: String,
+    width: f64,
+    height: f64,
+    scale: f64,
+    theme: niri_config::Titlebar,
+    buffer: TextureBuffer<GlesTexture>,
+}
+
+niri_render_elements! {
     TileRenderElement<R> => {
         LayoutElement = LayoutElementRenderElement<R>,
         FocusRing = FocusRingRenderElement,
@@ -133,6 +162,7 @@ niri_render_elements! {
         Offscreen = OffscreenRenderElement,
         ExtraDamage = ExtraDamage,
         BackgroundEffect = BackgroundEffectElement,
+        Titlebar = TitlebarRenderElement,
     }
 }
 
@@ -195,6 +225,9 @@ impl<W: LayoutElement> Tile<W> {
 
         Self {
             window,
+            floating: false,
+            titlebar_hovered: false,
+            titlebar_texture: RefCell::new(None),
             border: FocusRing::new(border_config.into()),
             focus_ring: FocusRing::new(focus_ring_config),
             shadow: Shadow::new(shadow_config),
@@ -555,6 +588,20 @@ impl<W: LayoutElement> Tile<W> {
         );
 
         self.fullscreen_backdrop.resize(animated_tile_size);
+    }
+
+    pub fn set_floating(&mut self, floating: bool) {
+        self.floating = floating;
+    }
+
+    pub fn titlebar_hovered(&self) -> bool {
+        self.titlebar_hovered
+    }
+
+    pub fn set_titlebar_hovered(&mut self, hovered: bool) -> bool {
+        let changed = self.titlebar_hovered != hovered;
+        self.titlebar_hovered = hovered;
+        changed
     }
 
     pub fn scale(&self) -> f64 {
@@ -1128,6 +1175,11 @@ impl<W: LayoutElement> Tile<W> {
             &mut |elem| push(elem.into()),
         );
 
+        // Pushed before the client surface so it draws above it.
+        self.render_titlebar(ctx.as_gles(), window_render_loc, focus_ring, &mut |elem| {
+            push(elem.into());
+        });
+
         // If we're resizing, try to render a shader, or a fallback.
         let mut pushed_resize = false;
         if let Some(resize) = &self.resize_animation {
@@ -1356,6 +1408,62 @@ impl<W: LayoutElement> Tile<W> {
             xray_pos,
             &mut |elem| push(elem.into()),
         );
+    }
+
+    fn render_titlebar(
+        &self,
+        ctx: RenderCtx<GlesRenderer>,
+        location: Point<f64, Logical>,
+        active: bool,
+        push: &mut dyn FnMut(TitlebarRenderElement),
+    ) {
+        if !self.floating || !self.sizing_mode.is_normal() {
+            return;
+        }
+
+        let theme = &self.options.layout.titlebar;
+        let height = if active || self.titlebar_hovered {
+            theme.height
+        } else {
+            theme.peek_height
+        };
+        let width = self.window_size().w;
+        if width <= 0. || height <= 0. {
+            return;
+        }
+
+        let title = self.window.title().unwrap_or_default();
+        let mut cache = self.titlebar_texture.borrow_mut();
+        let needs_render = cache.as_ref().is_none_or(|cache| {
+            cache.title != title
+                || cache.width != width
+                || cache.height != height
+                || cache.scale != self.scale
+                || cache.theme != *theme
+        });
+
+        if needs_render {
+            match render_titlebar_texture(ctx.renderer, &title, width, height, self.scale, theme) {
+                Ok(texture) => *cache = Some(texture),
+                Err(err) => warn!("error rendering floating titlebar: {err:?}"),
+            }
+        }
+
+        let Some(cache) = cache.as_ref() else {
+            return;
+        };
+
+        let elem = TextureRenderElement::from_texture_buffer(
+            cache.buffer.clone(),
+            location,
+            1.,
+            None,
+            Some(Size::from((width, height))),
+            Kind::Unspecified,
+        );
+        push(TitlebarRenderElement::Texture(
+            crate::render_helpers::primary_gpu_texture::PrimaryGpuTextureRenderElement(elem),
+        ));
     }
 
     pub fn render<R: NiriRenderer>(
@@ -1603,4 +1711,105 @@ impl<W: LayoutElement> Tile<W> {
         assert_abs_diff_eq!(size.w, rounded.w, epsilon = 1e-5);
         assert_abs_diff_eq!(size.h, rounded.h, epsilon = 1e-5);
     }
+}
+
+fn render_titlebar_texture(
+    renderer: &mut GlesRenderer,
+    title: &str,
+    width: f64,
+    height: f64,
+    scale: f64,
+    theme: &niri_config::Titlebar,
+) -> anyhow::Result<TitlebarTexture> {
+    let width_px: i32 = to_physical_precise_round::<i32>(scale, width).max(1);
+    let height_px: i32 = to_physical_precise_round::<i32>(scale, height).max(1);
+    let surface = ImageSurface::create(cairo::Format::ARgb32, width_px, height_px)?;
+    let cr = cairo::Context::new(&surface)?;
+
+    let [r, g, b, a] = theme.background_color.to_array_unpremul();
+    cr.set_source_rgba(r.into(), g.into(), b.into(), a.into());
+    cr.paint()?;
+
+    let [r, g, b, a] = theme.border_color.to_array_unpremul();
+    cr.set_source_rgba(r.into(), g.into(), b.into(), a.into());
+    cr.set_line_width(scale.max(1.));
+    cr.move_to(0., f64::from(height_px) - scale / 2.);
+    cr.line_to(f64::from(width_px), f64::from(height_px) - scale / 2.);
+    cr.stroke()?;
+
+    if height_px > 8 {
+        let padding: i32 = to_physical_precise_round(scale, 6.);
+        let close_size = (height_px - padding * 2).max(1);
+        let close_x = width_px - close_size - padding;
+
+        let mut font = FontDescription::from_string("sans 12px");
+        font.set_absolute_size(
+            to_physical_precise_round::<f64>(scale, 11.) * f64::from(pangocairo::pango::SCALE),
+        );
+        let layout = pangocairo::functions::create_layout(&cr);
+        layout.context().set_round_glyph_positions(false);
+        layout.set_font_description(Some(&font));
+        layout.set_ellipsize(pangocairo::pango::EllipsizeMode::End);
+        layout.set_width((close_x - padding * 2).max(1) * pangocairo::pango::SCALE);
+        layout.set_text(title);
+        layout.set_alignment(Alignment::Left);
+
+        let [r, g, b, a] = theme.text_color.to_array_unpremul();
+        cr.set_source_rgba(r.into(), g.into(), b.into(), a.into());
+        cr.move_to(
+            padding.into(),
+            ((height_px - layout.pixel_size().1) / 2).max(0) as f64,
+        );
+        pangocairo::functions::show_layout(&cr, &layout);
+
+        let [r, g, b, a] = theme.close_color.to_array_unpremul();
+        cr.set_source_rgba(r.into(), g.into(), b.into(), a.into());
+        cr.rectangle(
+            close_x as f64,
+            padding as f64,
+            close_size as f64,
+            close_size as f64,
+        );
+        cr.fill()?;
+
+        let inset = (close_size as f64 * 0.3).max(1.);
+        let [r, g, b, a] = theme.close_symbol_color.to_array_unpremul();
+        cr.set_source_rgba(r.into(), g.into(), b.into(), a.into());
+        cr.set_line_width(scale.max(1.));
+        cr.move_to(close_x as f64 + inset, padding as f64 + inset);
+        cr.line_to(
+            (close_x + close_size) as f64 - inset,
+            (padding + close_size) as f64 - inset,
+        );
+        cr.move_to(
+            (close_x + close_size) as f64 - inset,
+            padding as f64 + inset,
+        );
+        cr.line_to(
+            close_x as f64 + inset,
+            (padding + close_size) as f64 - inset,
+        );
+        cr.stroke()?;
+    }
+
+    drop(cr);
+
+    let data = surface.take_data().unwrap();
+    let buffer = MemoryBuffer::new(
+        data.to_vec(),
+        Fourcc::Argb8888,
+        (width_px, height_px),
+        scale,
+        Transform::Normal,
+    );
+    let buffer = TextureBuffer::from_memory_buffer(renderer, &buffer)?;
+
+    Ok(TitlebarTexture {
+        title: title.to_string(),
+        width,
+        height,
+        scale,
+        theme: theme.clone(),
+        buffer,
+    })
 }

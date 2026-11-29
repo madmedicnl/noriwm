@@ -3543,6 +3543,61 @@ fn new_windows_use_master_and_stack_columns() {
 }
 
 #[test]
+fn floating_titlebar_hover_and_close_geometry() {
+    let mut layout = check_ops([
+        Op::AddOutput(1),
+        Op::AddNamedWorkspace {
+            ws_name: 1,
+            output_names: vec![],
+            layout_config: None,
+        },
+        Op::SetWorkspaceLayoutMode {
+            ws_name: 1,
+            mode: WorkspaceLayoutMode::Floating,
+        },
+        Op::AddWindowToNamedWorkspace {
+            params: TestWindowParams {
+                is_floating: true,
+                ..TestWindowParams::new(1)
+            },
+            ws_name: 1,
+        },
+    ]);
+
+    let workspace = layout
+        .workspaces_mut()
+        .find(|workspace| workspace.name() == Some(&"ws1".to_string()))
+        .unwrap();
+    let (tile, tile_pos) = workspace
+        .floating()
+        .tiles_with_render_positions()
+        .next()
+        .unwrap();
+    let bar_pos = tile_pos + tile.window_loc();
+    let window_width = tile.window_size().w;
+    let id = tile.window().id().clone();
+
+    assert!(workspace.update_titlebar_hover(bar_pos + Point::from((10., 10.))));
+    assert!(workspace
+        .floating()
+        .tiles()
+        .next()
+        .unwrap()
+        .titlebar_hovered());
+
+    let close = Point::from((bar_pos.x + window_width - 2., bar_pos.y + 2.));
+    assert_eq!(workspace.titlebar_close_at(close), Some(id));
+
+    assert!(workspace.update_titlebar_hover(bar_pos + Point::from((10., 100.))));
+    assert!(!workspace
+        .floating()
+        .tiles()
+        .next()
+        .unwrap()
+        .titlebar_hovered());
+}
+
+#[test]
 fn switching_scrolling_windows_to_master_stack_keeps_one_master() {
     let ops = [
         Op::AddOutput(1),

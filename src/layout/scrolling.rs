@@ -915,6 +915,8 @@ impl<W: LayoutElement> ScrollingSpace<W> {
         is_full_width: bool,
         anim: Option<niri_config::Animation>,
     ) {
+        let mut tile = tile;
+        tile.set_floating(false);
         let column = Column::new_with_tile(
             tile,
             self.view_size,
@@ -935,6 +937,8 @@ impl<W: LayoutElement> ScrollingSpace<W> {
         tile: Tile<W>,
         activate: bool,
     ) {
+        let mut tile = tile;
+        tile.set_floating(false);
         let prev_next_x = self.column_x(col_idx + 1);
 
         let target_column = &mut self.columns[col_idx];

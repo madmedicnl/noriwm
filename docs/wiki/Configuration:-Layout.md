@@ -578,3 +578,33 @@ layout {
     fullscreen-backdrop-color "transparent"
 }
 ```
+
+### `titlebar`
+
+<sup>Since: next release</sup>
+
+Controls the floating-window titlebar drawer. It is shown only for floating
+windows; tiled and master-stack windows never get a titlebar.
+
+The active floating window shows the full bar. Inactive floating windows show
+only a thin peek strip; hovering over the top of the window expands it.
+
+```kdl
+layout {
+    titlebar {
+        height 22
+        peek-height 2
+
+        background-color "#303d3add"
+        text-color "#fffff0"
+        border-color "#faca30"
+
+        close-color "#861a22"
+        close-symbol-color "#fffff0"
+    }
+}
+```
+
+Colors accept alpha. The block can also be set inside a named workspace's
+`layout {}` block, so floating workspaces can use a different titlebar theme.
+The close button in the expanded bar closes the floating window.

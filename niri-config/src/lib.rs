@@ -2001,6 +2001,40 @@ mod tests {
                     b: 0.0,
                     a: 1.0,
                 },
+                titlebar: Titlebar {
+                    height: 22.0,
+                    peek_height: 2.0,
+                    background_color: Color {
+                        r: 0.1882353,
+                        g: 0.23921569,
+                        b: 0.22745098,
+                        a: 0.8666667,
+                    },
+                    text_color: Color {
+                        r: 1.0,
+                        g: 1.0,
+                        b: 0.9411765,
+                        a: 1.0,
+                    },
+                    close_color: Color {
+                        r: 0.5254902,
+                        g: 0.101960786,
+                        b: 0.13333334,
+                        a: 1.0,
+                    },
+                    close_symbol_color: Color {
+                        r: 1.0,
+                        g: 1.0,
+                        b: 0.9411765,
+                        a: 1.0,
+                    },
+                    border_color: Color {
+                        r: 0.98039216,
+                        g: 0.7921569,
+                        b: 0.1882353,
+                        a: 1.0,
+                    },
+                },
             },
             prefer_no_csd: true,
             cursor: Cursor {
@@ -3106,6 +3140,37 @@ mod tests {
         -                0.6666666666666666,
         +                0.66667,
         "#,
+        );
+    }
+    #[test]
+    fn parses_floating_titlebar_theme() {
+        let config = Config::parse_mem(
+            r##"
+layout {
+    titlebar {
+        height 24
+        peek-height 1
+        background-color "#112233cc"
+        text-color "#ffffff"
+        close-color "#aa1122"
+        close-symbol-color "#eeeeee"
+        border-color "#faca30"
+    }
+}
+"##,
+        )
+        .expect("config should parse");
+
+        let titlebar = config.layout.titlebar;
+        assert_eq!(titlebar.height, 24.);
+        assert_eq!(titlebar.peek_height, 1.);
+        assert_eq!(
+            titlebar.background_color,
+            Color::from_rgba8_unpremul(0x11, 0x22, 0x33, 0xcc)
+        );
+        assert_eq!(
+            titlebar.close_color,
+            Color::from_rgba8_unpremul(0xaa, 0x11, 0x22, 0xff)
         );
     }
 }

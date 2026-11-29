@@ -25,6 +25,7 @@ pub struct Layout {
     pub struts: Struts,
     pub background_color: Color,
     pub fullscreen_backdrop_color: Color,
+    pub titlebar: Titlebar,
 }
 
 impl Default for Layout {
@@ -54,6 +55,7 @@ impl Default for Layout {
             ],
             background_color: DEFAULT_BACKGROUND_COLOR,
             fullscreen_backdrop_color: Color::from_array_unpremul([0., 0., 0., 1.]),
+            titlebar: Titlebar::default(),
         }
     }
 }
@@ -82,6 +84,8 @@ impl MergeWith<LayoutPart> for Layout {
             background_color,
             fullscreen_backdrop_color,
         );
+
+        merge!((self, part), titlebar);
 
         if let Some(x) = part.default_column_width {
             self.default_column_width = x.0;
@@ -131,6 +135,70 @@ pub struct LayoutPart {
     pub background_color: Option<Color>,
     #[knuffel(child)]
     pub fullscreen_backdrop_color: Option<Color>,
+    #[knuffel(child)]
+    pub titlebar: Option<TitlebarPart>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Titlebar {
+    pub height: f64,
+    pub peek_height: f64,
+    pub background_color: Color,
+    pub text_color: Color,
+    pub close_color: Color,
+    pub close_symbol_color: Color,
+    pub border_color: Color,
+}
+
+#[derive(knuffel::Decode, Debug, Clone, Default, PartialEq)]
+pub struct TitlebarPart {
+    #[knuffel(child, unwrap(argument))]
+    pub height: Option<FloatOrInt<0, 65535>>,
+    #[knuffel(child, unwrap(argument))]
+    pub peek_height: Option<FloatOrInt<0, 65535>>,
+    #[knuffel(child)]
+    pub background_color: Option<Color>,
+    #[knuffel(child)]
+    pub text_color: Option<Color>,
+    #[knuffel(child)]
+    pub close_color: Option<Color>,
+    #[knuffel(child)]
+    pub close_symbol_color: Option<Color>,
+    #[knuffel(child)]
+    pub border_color: Option<Color>,
+}
+
+impl Default for Titlebar {
+    fn default() -> Self {
+        Self {
+            height: 22.,
+            peek_height: 2.,
+            background_color: Color::from_rgba8_unpremul(0x30, 0x3d, 0x3a, 0xdd),
+            text_color: Color::from_rgba8_unpremul(0xff, 0xff, 0xf0, 0xff),
+            close_color: Color::from_rgba8_unpremul(0x86, 0x1a, 0x22, 0xff),
+            close_symbol_color: Color::from_rgba8_unpremul(0xff, 0xff, 0xf0, 0xff),
+            border_color: Color::from_rgba8_unpremul(0xfa, 0xca, 0x30, 0xff),
+        }
+    }
+}
+
+impl MergeWith<TitlebarPart> for Titlebar {
+    fn merge_with(&mut self, part: &TitlebarPart) {
+        if let Some(height) = part.height {
+            self.height = height.0;
+        }
+        if let Some(peek_height) = part.peek_height {
+            self.peek_height = peek_height.0;
+        }
+        merge_clone!(
+            (self, part),
+            background_color,
+            text_color,
+            close_color,
+            close_symbol_color,
+            border_color,
+        );
+    }
 }
 
 #[derive(knuffel::Decode, Debug, Clone, Copy, PartialEq)]

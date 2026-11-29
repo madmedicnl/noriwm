@@ -2057,6 +2057,47 @@ impl<W: LayoutElement> Workspace<W> {
         self.layout_config.as_ref()
     }
 
+    /// Update the floating titlebar hover state for a point in workspace-view coordinates.
+    pub fn titlebar_close_at(&self, point: Point<f64, Logical>) -> Option<W::Id> {
+        let active = self.active_window().map(|window| window.id().clone());
+        for (tile, tile_pos) in self.floating.tiles_with_render_positions() {
+            let bar_pos = tile_pos + tile.window_loc();
+            let theme = &tile.options().layout.titlebar;
+            let size = tile.window_size();
+            let is_active = active.as_ref() == Some(tile.window().id());
+            if !(is_active || tile.titlebar_hovered()) {
+                continue;
+            }
+            let close_size = theme.height;
+            let close_x = bar_pos.x + size.w - close_size;
+            if point.x >= close_x
+                && point.x <= bar_pos.x + size.w
+                && point.y >= bar_pos.y
+                && point.y <= bar_pos.y + theme.height
+            {
+                return Some(tile.window().id().clone());
+            }
+        }
+        None
+    }
+
+    pub fn update_titlebar_hover(&mut self, point: Point<f64, Logical>) -> bool {
+        let mut changed = false;
+        for (tile, tile_pos) in self.floating.tiles_with_render_positions_mut(true) {
+            let theme = &tile.options().layout.titlebar;
+            let window_loc = tile.window_loc();
+            let window_size = tile.window_size();
+            let bar_pos = tile_pos + window_loc;
+            let threshold = theme.height.max(theme.peek_height).max(8.);
+            let hovered = point.x >= bar_pos.x
+                && point.x <= bar_pos.x + window_size.w
+                && point.y >= bar_pos.y
+                && point.y <= bar_pos.y + threshold;
+            changed |= tile.set_titlebar_hovered(hovered);
+        }
+        changed
+    }
+
     pub fn layout_mode(&self) -> WorkspaceLayoutMode {
         self.layout_mode
     }

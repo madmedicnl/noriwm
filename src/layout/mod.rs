@@ -326,6 +326,10 @@ pub trait LayoutElement {
 
     fn rules(&self) -> &ResolvedWindowRules;
 
+    fn title(&self) -> Option<String> {
+        None
+    }
+
     /// Runs periodic clean-up tasks.
     fn refresh(&self);
 
@@ -3289,6 +3293,19 @@ impl<W: LayoutElement> Layout<W> {
             }
         };
         workspace.set_layout_mode(mode);
+    }
+
+    pub fn titlebar_close_at(&self, output: &Output, point: Point<f64, Logical>) -> Option<W::Id> {
+        let mon = self.monitor_for_output(output)?;
+        mon.active_workspace_ref().titlebar_close_at(point)
+    }
+
+    pub fn update_titlebar_hover(&mut self, output: &Output, point: Point<f64, Logical>) -> bool {
+        let Some(mon) = self.monitor_for_output_mut(output) else {
+            return false;
+        };
+        let ws = mon.active_workspace();
+        ws.update_titlebar_hover(point)
     }
 
     pub fn toggle_workspace_master_stack(&mut self) {

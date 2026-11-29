@@ -251,6 +251,17 @@ layout {
         color "#0007"
     }
 
+    // Floating windows get a thin hover titlebar. Tiled and master-stack windows do not.
+    // titlebar {
+    //     height 22
+    //     peek-height 2
+    //     background-color "#303d3add"
+    //     text-color "#fffff0"
+    //     border-color "#faca30"
+    //     close-color "#861a22"
+    //     close-symbol-color "#fffff0"
+    // }
+
     // Struts shrink the area occupied by windows, similarly to layer-shell panels.
     // You can think of them as a kind of outer gaps. They are set in logical pixels.
     // Left and right struts will cause the next window to the side to always be visible.

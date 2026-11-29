@@ -3063,6 +3063,17 @@ impl State {
 
         if !pointer.is_grabbed() {
             self.niri.handle_focus_follows_mouse(pos, &under);
+
+            if let Some((output, pos_within_output)) = self.niri.output_under(new_pos) {
+                let output = output.clone();
+                if self
+                    .niri
+                    .layout
+                    .update_titlebar_hover(&output, pos_within_output)
+                {
+                    self.niri.queue_redraw_all();
+                }
+            }
         }
 
         self.niri.pointer_contents.clone_from(&under);
@@ -3167,6 +3178,17 @@ impl State {
         if !pointer.is_grabbed() {
             let prev_location = pointer.current_location();
             self.niri.handle_focus_follows_mouse(prev_location, &under);
+
+            if let Some((output, pos_within_output)) = self.niri.output_under(pos) {
+                let output = output.clone();
+                if self
+                    .niri
+                    .layout
+                    .update_titlebar_hover(&output, pos_within_output)
+                {
+                    self.niri.queue_redraw_all();
+                }
+            }
         }
 
         self.niri.pointer_contents.clone_from(&under);
@@ -3405,6 +3427,28 @@ impl State {
                     // Don't activate the window under the cursor to avoid unnecessary
                     // scrolling when e.g. Mod+MMB clicking on a partially off-screen window.
                     return;
+                }
+            }
+
+            if button == Some(MouseButton::Left) {
+                let location = pointer.current_location();
+                if let Some((output, pos_within_output)) = self.niri.output_under(location) {
+                    if let Some(id) = self
+                        .niri
+                        .layout
+                        .titlebar_close_at(&output, pos_within_output)
+                    {
+                        if let Some((_, mapped)) = self
+                            .niri
+                            .layout
+                            .windows()
+                            .find(|(_, mapped)| mapped.window == id)
+                        {
+                            mapped.toplevel().send_close();
+                        }
+                        self.niri.suppressed_buttons.insert(button_code);
+                        return;
+                    }
                 }
             }
 

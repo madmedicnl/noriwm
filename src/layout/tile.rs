@@ -168,6 +168,7 @@ struct TitlebarTexture {
     width: f64,
     height: f64,
     scale: f64,
+    corner_radius: (f32, f32),
     theme: niri_config::Titlebar,
     buffer: TextureBuffer<GlesTexture>,
 }
@@ -1547,12 +1548,15 @@ impl<W: LayoutElement> Tile<W> {
             .clamp(0., theme.height);
 
         let title = self.window.title().unwrap_or_default();
+        let radius = self.window.geometry_corner_radius();
+        let corner_radius = (radius.top_left, radius.top_right);
         let mut cache = self.titlebar_texture.borrow_mut();
         let needs_render = cache.as_ref().is_none_or(|cache| {
             cache.title != title
                 || cache.width != width
                 || cache.height != theme.height
                 || cache.scale != self.scale
+                || cache.corner_radius != corner_radius
                 || cache.theme != *theme
         });
 
@@ -1563,6 +1567,7 @@ impl<W: LayoutElement> Tile<W> {
                 width,
                 theme.height,
                 self.scale,
+                corner_radius,
                 theme,
             ) {
                 Ok(texture) => *cache = Some(texture),
@@ -1840,6 +1845,7 @@ fn render_titlebar_texture(
     width: f64,
     height: f64,
     scale: f64,
+    corner_radius: (f32, f32),
     theme: &niri_config::Titlebar,
 ) -> anyhow::Result<TitlebarTexture> {
     let width_px: i32 = to_physical_precise_round::<i32>(scale, width).max(1);
@@ -1849,7 +1855,30 @@ fn render_titlebar_texture(
 
     let [r, g, b, a] = theme.background_color.to_array_unpremul();
     cr.set_source_rgba(r.into(), g.into(), b.into(), a.into());
-    cr.paint()?;
+    let max_radius = f64::from(width_px.min(height_px)) / 2.;
+    let tl =
+        to_physical_precise_round::<f64>(scale, f64::from(corner_radius.0)).clamp(0., max_radius);
+    let tr =
+        to_physical_precise_round::<f64>(scale, f64::from(corner_radius.1)).clamp(0., max_radius);
+    cr.move_to(tl, 0.);
+    cr.line_to(f64::from(width_px) - tr, 0.);
+    if tr > 0. {
+        cr.arc(
+            f64::from(width_px) - tr,
+            tr,
+            tr,
+            -std::f64::consts::FRAC_PI_2,
+            0.,
+        );
+    }
+    cr.line_to(f64::from(width_px), f64::from(height_px));
+    cr.line_to(0., f64::from(height_px));
+    cr.line_to(0., tl);
+    if tl > 0. {
+        cr.arc(tl, tl, tl, std::f64::consts::PI, std::f64::consts::PI * 1.5);
+    }
+    cr.close_path();
+    cr.fill()?;
 
     let [r, g, b, a] = theme.border_color.to_array_unpremul();
     cr.set_source_rgba(r.into(), g.into(), b.into(), a.into());
@@ -1951,6 +1980,7 @@ fn render_titlebar_texture(
         width,
         height,
         scale,
+        corner_radius,
         theme: theme.clone(),
         buffer,
     })

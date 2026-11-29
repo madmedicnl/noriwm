@@ -3523,7 +3523,6 @@ impl State {
                                     CursorImageStatus::Named(CursorIcon::Grabbing),
                                 );
                                 self.niri.queue_redraw_all();
-                                self.niri.suppressed_buttons.insert(button_code);
                                 return;
                             }
                         }
@@ -3567,7 +3566,6 @@ impl State {
                                         CursorImageStatus::Named(edges.cursor_icon()),
                                     );
                                     self.niri.queue_redraw_all();
-                                    self.niri.suppressed_buttons.insert(button_code);
                                     return;
                                 }
                             }

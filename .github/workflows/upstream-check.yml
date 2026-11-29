@@ -1,0 +1,45 @@
+name: Check niri upstream
+
+on:
+  schedule:
+    # Once a month. This is intentionally the only scheduled runner job.
+    - cron: '0 6 1 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Compare with niri upstream
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git remote add upstream https://github.com/niri-wm/niri.git
+          git fetch --quiet upstream main
+          behind="$(git rev-list --count HEAD..upstream/main)"
+          echo "niri upstream commits behind: $behind"
+
+          title="niri upstream update available"
+          existing="$(gh issue list --state open --search "$title in:title" --json number --jq '.[0].number')"
+
+          if [ "$behind" -eq 0 ]; then
+            if [ -n "$existing" ]; then
+              gh issue close "$existing" --comment "noriwm is up to date with niri upstream again."
+            fi
+            exit 0
+          fi
+
+          body="noriwm is behind niri upstream by $behind commit(s).\n\nRun \`scripts/sync-upstream.sh\`, resolve conflicts, test a real session, then push with \`git push --force-with-lease origin main\`.\n\nSee [docs/MAINTENANCE.md](../blob/main/docs/MAINTENANCE.md)."
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --body "$body"
+          else
+            gh issue create --title "$title" --body "$body"
+          fi

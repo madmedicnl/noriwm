@@ -115,7 +115,8 @@ With `layout-mode "master-stack"`:
 
 - The first normal tiled window is the master.
 - The master column takes 58% of the working area, and the stack column takes
-  40%, leaving room for gaps.
+  42%. niri subtracts gaps from proportional widths, so the two columns fill the
+  working area with the normal gaps.
 - The focused window is promoted to master. This applies to keyboard focus,
   clicks, focus-follows-mouse, and newly opened windows.
 - Closing the master promotes the first stack window.
@@ -352,13 +353,13 @@ Do not open one large code PR for the entire branch. A realistic path is:
 
 ![Master-stack workspace](images/master-stack.png)
 
-*Real session: a master/stack workspace with floating utility windows on top.*
+*Real session: a master/stack workspace with floating utility windows on top (session content blurred for privacy).*
 
 ![Floating window titlebar](images/floating-titlebar.png)
 
 *Nemo floating over a tiled workspace, with the opt-in thin titlebar and its title, minimize, maximize and close controls.*
 
-The screenshots come from a real noriWM session. They contain personal desktop
-content, so retake or crop them before posting to a public upstream discussion.
+The screenshots come from a real noriWM session. The titlebar shot is cropped
+to the floating window; the master-stack shot has its session contents blurred.
 The branch also contains virtual-pointer tests for edge resize and titlebar
 double-click roll-up, which can be turned into a short demo recording.

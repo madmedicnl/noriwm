@@ -198,8 +198,8 @@ fn double_clicking_the_titlebar_rolls_up_without_dragging() {
         assert!(workspace.has_rolled_up_window());
     }
 
-    // Let the double-click interval expire so the next pair is a fresh double click.
-    std::thread::sleep(std::time::Duration::from_millis(600));
+    // Forget the previous pair so the next two clicks are a fresh double click.
+    f.niri().last_titlebar_click = None;
 
     // Use the current titlebar position; the rolled-up window may have moved.
     let (tile_pos, _tile_size) = floating_tile_pos_size(&mut f);

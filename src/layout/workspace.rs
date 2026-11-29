@@ -2492,7 +2492,7 @@ impl<W: LayoutElement> Workspace<W> {
         if columns > 1 {
             self.scrolling.focus_column(2);
             self.scrolling
-                .set_window_width(None, SizeChange::SetProportion(40.));
+                .set_window_width(None, SizeChange::SetProportion(42.));
         }
 
         if let Some(active) = active {

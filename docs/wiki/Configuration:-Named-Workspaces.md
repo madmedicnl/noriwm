@@ -153,7 +153,7 @@ workspace "code" {
 New normal windows open in the stack, but the focused window is moved into the
 master slot. Focusing a stack window (by keyboard, click or focus-follows-mouse)
 swaps it with the current master. The master column uses 58% of the view and the
-stack uses 40%, leaving room for gaps. Closing the master promotes the first
+stack uses 42%, together filling the working area with the normal gaps. Closing the master promotes the first
 stack window. Only normal tiled windows participate; dialogs and windows that
 request floating stay in the floating layer.
 

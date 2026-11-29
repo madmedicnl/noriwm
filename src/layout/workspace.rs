@@ -513,6 +513,13 @@ impl<W: LayoutElement> Workspace<W> {
 
         self.base_options = base_options;
         self.options = options;
+
+        // A config reload can change the stack limit or auto-promotion. Re-apply the
+        // arrangement so a smaller max-stack moves excess windows out instead of leaving
+        // them squeezed into the old stack column.
+        if self.layout_mode == WorkspaceLayoutMode::MasterStack {
+            self.arrange_master_stack();
+        }
     }
 
     pub fn update_layout_config(&mut self, layout_config: Option<niri_config::LayoutPart>) {

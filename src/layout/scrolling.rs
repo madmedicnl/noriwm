@@ -2357,7 +2357,7 @@ impl<W: LayoutElement> ScrollingSpace<W> {
 
     pub fn view_pos(&self) -> f64 {
         if self.force_view_start {
-            self.column_x(0)
+            self.column_x(0) - self.force_view_start_offset()
         } else {
             self.column_x(self.active_column_idx) + self.view_offset.current()
         }
@@ -2365,9 +2365,21 @@ impl<W: LayoutElement> ScrollingSpace<W> {
 
     pub fn target_view_pos(&self) -> f64 {
         if self.force_view_start {
-            self.column_x(0)
+            self.column_x(0) - self.force_view_start_offset()
         } else {
             self.column_x(self.active_column_idx) + self.view_offset.target()
+        }
+    }
+
+    /// Keep the normal outer gap when the view is pinned to the first column. Without this,
+    /// master-stack columns render flush against the left output edge. Fullscreen and maximized
+    /// columns still use the whole parent area.
+    fn force_view_start_offset(&self) -> f64 {
+        if !self.columns.is_empty() && self.columns.iter().all(|col| col.sizing_mode().is_normal())
+        {
+            self.working_area.loc.x + self.options.layout.gaps
+        } else {
+            0.
         }
     }
 

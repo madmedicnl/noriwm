@@ -3540,6 +3540,10 @@ fn new_windows_use_master_and_stack_columns() {
     assert_eq!(workspace.layout_mode(), WorkspaceLayoutMode::MasterStack);
     assert_eq!(workspace.scrolling().columns().count(), 2);
     assert_eq!(workspace.scrolling().tiles().count(), 3);
+
+    // The view is pinned to the start, but must keep the normal outer gap instead of
+    // rendering the master column flush against the left output edge.
+    assert!(workspace.scrolling().view_pos() < 0.);
 }
 
 #[test]
@@ -3888,6 +3892,10 @@ fn switching_scrolling_windows_to_master_stack_keeps_one_master() {
     assert_eq!(workspace.layout_mode(), WorkspaceLayoutMode::MasterStack);
     assert_eq!(workspace.scrolling().columns().count(), 2);
     assert_eq!(workspace.scrolling().tiles().count(), 3);
+
+    // The view is pinned to the start, but must keep the normal outer gap instead of
+    // rendering the master column flush against the left output edge.
+    assert!(workspace.scrolling().view_pos() < 0.);
 }
 
 #[test]

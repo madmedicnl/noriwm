@@ -11,6 +11,7 @@ Item {
     property bool glass: true
     property bool showSeconds: true
     property real dateOpacity: 1   // lock fades it (it shows its own date line)
+    property bool showDate: true   // overlay hides it; date is printed below the overlay
 
     readonly property real k: size / 192
     readonly property date now: clock.date
@@ -98,6 +99,7 @@ Item {
 
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
+            visible: root.showDate
             text: Qt.formatDateTime(root.now, "ddd d MMM").toUpperCase()
             opacity: root.dateOpacity
             font.family: Theme.sans

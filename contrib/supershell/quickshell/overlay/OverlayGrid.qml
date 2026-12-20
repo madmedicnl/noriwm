@@ -142,6 +142,7 @@ Item {
     ClockWidget {
         x: grid.colX(1)
         y: 60
+        showDate: false
         // the lock morph layer takes this clock over: hide ours at once
         opacity: LockMorph.phase === "in" ? 0 : grid.fadeFor("clock")
         Behavior on opacity {

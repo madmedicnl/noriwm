@@ -236,6 +236,35 @@ PanelWindow {
         value: grid.height
     }
 
+    // Date below the dashboard, outside the 50% stage so it stays readable;
+    // hidden for the full-size launcher and the wallpaper wheel.
+    SystemClock {
+        id: overlayDateClock
+        precision: SystemClock.Minutes
+    }
+
+    Text {
+        id: overlayDate
+        readonly property string formatted: {
+            const d = overlayDateClock.date;
+            const days = ["zondag", "maandag", "dinsdag", "woensdag", "donderdag", "vrijdag", "zaterdag"];
+            const months = ["januari", "februari", "maart", "april", "mei", "juni", "juli", "augustus", "september", "oktober", "november", "december"];
+            const s = days[d.getDay()] + " " + d.getDate() + " " + months[d.getMonth()];
+            return s.charAt(0).toUpperCase() + s.slice(1);
+        }
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: Theme.overlayTopPx + OverlayState.gridHeight * Theme.overlayScale + 14
+        text: overlayDate.formatted
+        visible: opacity > 0.01
+        opacity: win.reveal * (!win.launcherMode && !OverlayState.netHeld && !OverlayState.wheel ? 1 : 0)
+        font.family: Theme.sans
+        font.pixelSize: 16
+        font.weight: Font.DemiBold
+        font.letterSpacing: 0.5
+        color: Theme.withAlpha(Theme.ink, 0.82)
+        transform: Translate { y: win.travel }
+    }
+
     // Keyboard focus follows the latch so tiles get keys right away.
     Connections {
         target: OverlayState

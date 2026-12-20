@@ -1,0 +1,21 @@
+// ────────────── Startup Applications ──────────────
+// https://github.com/YaLTeR/niri/wiki/Configuration:-Miscellaneous#spawn-sh-at-startup
+
+    // supershell-niri (Quickshell) replaces Noctalia; old file kept as .bak
+    spawn-at-startup "/home/druid/.config/quickshell/scripts/qsctl.sh" "start"
+    spawn-at-startup "/home/druid/.config/quickshell/scripts/set-wallpaper.sh" "--start"
+    spawn-at-startup "rog-control-center"
+
+// Cable is an XDG-autostart app. The regular Niri session starts
+// xdg-desktop-autostart.target through systemd, but the noriWM SDDM session
+// starts the compositor directly, so that target never runs. Start Cable here
+// as well; the delay lets the regular session's XDG autostart win first.
+    spawn-sh-at-startup "sleep 5; pgrep -f 'connection-manager[.]py' >/dev/null || exec pw-jack cable --minimized"
+
+// Polkit: the password prompt UDisks2 needs before a tool may open a drive
+// read-only (Reclaim, GParted, …). Plasma's agent runs on its own under niri.
+    spawn-at-startup "/usr/lib/polkit-kde-authentication-agent-1"
+
+// De main-werkplek: OpenCode links, paneel en een schil rechts.
+// Het script wacht tot elk venster bestaat en zet daarna de kolommen.
+    spawn-at-startup "/home/druid/.config/niri/start-session.sh"

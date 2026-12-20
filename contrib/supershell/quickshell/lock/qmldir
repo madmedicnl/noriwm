@@ -1,0 +1,6 @@
+singleton Lock 1.0 Lock.qml
+LockFace 1.0 LockFace.qml
+LockPreview 1.0 LockPreview.qml
+LockScreen 1.0 LockScreen.qml
+singleton LockMorph 1.0 LockMorph.qml
+LockMorphWindow 1.0 LockMorphWindow.qml

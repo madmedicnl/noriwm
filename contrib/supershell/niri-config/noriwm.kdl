@@ -1,0 +1,34 @@
+// Custom niri profile: normal config plus floating/master-stack features.
+// `main` must be declared before the include: niri numbers named workspaces in
+// declaration order, and this one is Mod+1.
+workspace "main" {
+    layout-mode "master-stack"
+}
+
+include "./config.kdl"
+
+layout {
+    master-stack {
+        max-stack-windows 2
+        auto-promote false
+    }
+
+    titlebar {
+        height 22
+        peek-height 2
+        background-color "#303d3add"
+        text-color "#fffff0"
+        border-color "#faca30"
+        close-color "#861a22"
+        close-symbol-color "#fffff0"
+    }
+}
+
+binds {
+    // Whole-workspace layout switching.
+    Mod+Shift+F { toggle-workspace-floating; }
+    Mod+Shift+M { toggle-workspace-master-stack; }
+
+    // Unroll floating windows that were minimized with the titlebar button.
+    Mod+Shift+N { restore-minimized; }
+}

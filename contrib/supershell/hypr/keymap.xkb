@@ -1,0 +1,17 @@
+// US keymap where Left Alt becomes its own modifier (Hyper_L on Mod3), so the
+// window binds (MOD3 in hyprland.lua) never steal Alt from apps: Right Alt
+// stays plain Alt for nvim/readline/browsers. Loaded via input.kb_file.
+xkb_keymap {
+    xkb_keycodes { include "evdev+aliases(qwerty)" };
+    xkb_types    { include "complete" };
+    xkb_compat   { include "complete" };
+    xkb_symbols  {
+        include "pc+us+inet(evdev)"
+        replace key <LALT> { [ Hyper_L, Hyper_L ] };
+        modifier_map Mod3 { <LALT> };
+        // pc also puts Hyper_L on the fake <HYPR> key in Mod4, which would make
+        // the Hyper vmod = Mod3+Mod4 (Left Alt would also read as Super).
+        replace key <HYPR> { [ NoSymbol ] };
+    };
+    xkb_geometry { include "pc(pc105)" };
+};

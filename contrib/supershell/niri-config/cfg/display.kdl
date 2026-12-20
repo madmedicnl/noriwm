@@ -1,0 +1,8 @@
+// ────────────── Output Configuration ──────────────
+// eDP-1 is the internal 1920x1080 panel; run `niri msg outputs` for names.
+// https://github.com/YaLTeR/niri/wiki/Configuration:-Outputs
+
+output "eDP-1" {
+    mode "1920x1080@144.063"
+    scale 1
+}

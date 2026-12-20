@@ -1,0 +1,140 @@
+workspace "web"
+workspace "CB"
+workspace "media"
+workspace "misc"
+workspace "dev"
+workspace "scratch"    
+
+
+
+window-rule {
+        geometry-corner-radius 20 // Set every window radius to 20
+        clip-to-geometry true
+    }
+
+     // if you use steam you will probably like these
+    window-rule {
+        match app-id="steam"
+        exclude title=r#"^[Ss]team$"#
+        open-floating true
+    }
+
+    window-rule {
+       match app-id="steam" title=r#"^notificationtoasts_\d+_desktop$"#
+       default-floating-position x=10 y=10 relative-to="bottom-right"
+       open-focused false
+    }
+// Edge and Betterbird both belong on the web workspace. These must be two
+// rules: multiple match lines are ANDed, so one rule cannot match two app IDs.
+window-rule {
+    match app-id=r#"(?i)^microsoft-edge$"#
+    open-on-workspace "web"
+    open-focused true
+    default-column-width { proportion 1.0; }
+}
+
+window-rule {
+    match app-id=r#"(?i)^betterbird$"#
+    open-on-workspace "web"
+    open-focused true
+    default-column-width { proportion 1.0; }
+}
+
+
+
+window-rule {
+    match app-id=r#"^spotify|rog-control-center|nemo$"#
+    open-on-workspace "scratch"
+    open-floating true
+    default-column-width { fixed 1157; }
+    default-window-height { fixed 736; }
+}
+
+window-rule {
+    match app-id=r#"^wsjtcb"#
+    open-on-workspace "CB"
+    open-floating true
+    default-column-width { fixed 1024; }
+    default-window-height { fixed 768; }
+}
+
+// SDRCrow: the main window and every detached tool window all begin with
+// `sdrcrow`, so one rule lands them on the CB workspace of the main display.
+window-rule {
+    match app-id=r#"^sdrcrow"#
+    open-on-workspace "CB"
+    open-on-output "eDP-1"
+}
+
+// The main window is a radio console and wants the whole column. The tool
+// windows keep their own fixed/floating rules below.
+window-rule {
+    match app-id="sdrcrow"
+    open-maximized true
+}
+
+window-rule {
+    match app-id="sdrcrow-panadapter"
+    open-floating true
+    default-column-width { fixed 1200; }
+    default-window-height { fixed 720; }
+}
+window-rule {
+    match app-id="sdrcrow-controls"
+    open-floating true
+    default-column-width { fixed 1400; }
+    default-window-height { fixed 150; }
+}
+window-rule {
+    match app-id="sdrcrow-panel"
+    open-floating true
+    default-column-width { fixed 560; }
+}
+
+window-rule {
+    match app-id=r#"^qsstv"#
+    open-on-workspace "cb"
+    open-floating true
+    default-column-width { fixed 1157; }
+    default-window-height { fixed 650; }
+}
+
+window-rule {
+    match app-id=r#"(?i)log11dx"#
+    match title=r#"(?i)log11dx wsjt bridge"#
+
+    open-on-workspace "scratch"
+    open-floating true
+    default-column-width { fixed 1157; }
+    default-window-height { fixed 736; }
+}
+
+window-rule {
+    match app-id=r#"(?i)iptvnator"#
+    match title=r#"(?i)iptvnator"#
+
+    open-on-workspace "media"
+    open-floating false
+    default-column-width { fixed 1157; }
+    default-window-height { fixed 736; }
+}
+spawn-at-startup "nemo"
+
+    layer-rule {
+        match namespace="^noctalia-wallpaper*"
+        place-within-backdrop true
+    }
+
+// Fallout 4 (Steam/Proton) -> media workspace.
+// Match both the Proton app-id and a Fallout title fallback.
+window-rule {
+    match app-id=r#"(?i)^(steam_app_377160|fallout4\.exe)$"#
+    open-on-workspace "media"
+    open-focused true
+}
+
+window-rule {
+    match title=r#"(?i)^fallout ?4"#
+    open-on-workspace "media"
+    open-focused true
+}

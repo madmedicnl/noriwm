@@ -2,7 +2,7 @@ import QtQuick
 import Quickshell
 import "../theme"
 
-// 192×192 clock tile: 60 second ticks on a squircle (n=4) + date + 12h time.
+// 192×192 clock tile: 60 second ticks on a squircle (n=4) + date + 24h time.
 // Scales with `size`; `glass: false` draws bare ticks + time (lockscreen).
 Item {
     id: root
@@ -111,10 +111,10 @@ Item {
 
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
-            text: (root.now.getHours() % 12 || 12) + ":" + String(root.now.getMinutes()).padStart(2, "0")
+            text: String(root.now.getHours()).padStart(2, "0") + ":" + String(root.now.getMinutes()).padStart(2, "0")
             font.family: Theme.sans
-            // 56px; shrinks only when a wide time ("11:04") would hit the ticks
-            width: 128 * root.k
+            // 56px; shrinks only when a wide time ("18:28") would hit the ticks
+            width: 132 * root.k
             horizontalAlignment: Text.AlignHCenter
             fontSizeMode: Text.HorizontalFit
             minimumPixelSize: 36 * root.k
@@ -124,16 +124,6 @@ Item {
             font.features: { "tnum": 1 }
             lineHeight: 1
             color: Theme.ink
-        }
-
-        Text {
-            anchors.horizontalCenter: parent.horizontalCenter
-            text: root.now.getHours() < 12 ? "AM" : "PM"
-            font.family: Theme.sans
-            font.pixelSize: 12 * root.k
-            font.weight: Font.DemiBold
-            font.letterSpacing: 1 * root.k
-            color: Theme.inkMuted
         }
     }
 }

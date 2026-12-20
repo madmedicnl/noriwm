@@ -15,6 +15,9 @@ outside the NoriWM source tree so the compositor `main` stays clean.
   the peek. The launcher itself opens immediately.
 - `Super+Y` wallpaper wheel stays open after Super is released; arrows / j/k /
   scroll turn it, Enter applies, Esc cancels.
+- Nemo/GTK3 apps follow the wallpaper palette live through alternating generated
+  `Supershell-Dark-A/B` themes; Edge follows it through an unpacked theme
+  extension reloaded over its loopback DevTools port.
 
 ## Files
 

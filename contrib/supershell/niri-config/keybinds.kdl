@@ -6,7 +6,7 @@ Mod+Shift+ESCAPE                     { show-hotkey-overlay; }
     Mod+Return                          hotkey-overlay-title="Open Terminal: kitty" { spawn "kitty"; }
     CTRL+Space                     hotkey-overlay-title="Open App Launcher: supershell" { spawn "quickshell" "-p" "/home/druid/.config/quickshell/shell.qml" "ipc" "call" "overlay" "jump" "launcher"; }
 F13                     hotkey-overlay-title="Open App Launcher: supershell" { spawn "quickshell" "-p" "/home/druid/.config/quickshell/shell.qml" "ipc" "call" "overlay" "jump" "launcher"; }    
-Mod+B                               hotkey-overlay-title="Open Browser: Edge" { spawn "microsoft-edge-stable"; }
+Mod+B                               hotkey-overlay-title="Open Browser: Edge" { spawn "/home/druid/.config/quickshell/scripts/launch-edge.sh"; }
 Mod+Shift+C                               hotkey-overlay-title="Open SDR Crow" { spawn "sdrcrow"; }
     Mod+ALT+L                           hotkey-overlay-title="Lock Screen: supershell" { spawn "quickshell" "-p" "/home/druid/.config/quickshell/shell.qml" "ipc" "call" "overlay" "lock"; }
     // Session menu (Noctalia) has no supershell equivalent; use logout/reboot commands if needed.
